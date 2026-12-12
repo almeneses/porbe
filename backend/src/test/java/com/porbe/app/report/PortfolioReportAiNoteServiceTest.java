@@ -70,7 +70,7 @@ class PortfolioReportAiNoteServiceTest {
         server.createContext("/chat/completions", exchange -> {
             requestBody.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
             authorization.set(exchange.getRequestHeaders().getFirst("Authorization"));
-            var content = "{\"title\":\"☀️ Un periodo tranquilo\",\"body\":\"El portafolio avanzó sin sobresaltos, con **Nu** tranquilo. 🙂\",\"actions\":[],\"sources\":[]}";
+            var content = "{\"title\":\"☀️ Un periodo tranquilo\",\"body\":\"El portafolio avanzó sin sobresaltos, con **Nu** tranquilo. 🙂\",\"actions\":[\"Revisar **Nu** con calma.\"],\"sources\":[]}";
             var response = "{\"choices\":[{\"message\":{\"content\":" + mapper.writeValueAsString(content) + "}}]}";
             var bytes = response.getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().add("Content-Type", "application/json");
@@ -98,7 +98,7 @@ class PortfolioReportAiNoteServiceTest {
             var note = service.create(data(BigDecimal.ZERO), settings);
             assertThat(note.title()).contains("Un periodo tranquilo");
             assertThat(note.body()).contains("avanzó", "<strong>Nu</strong>").doesNotContain("**Nu**");
-            assertThat(note.actions()).isEmpty();
+            assertThat(note.actions()).containsExactly("Revisar <strong>Nu</strong> con calma.");
             assertThat(authorization.get()).isEqualTo("Bearer test-key");
             assertThat(requestBody.get()).contains("\"model\":\"deepseek-flash\"")
                     .contains("\"response_format\":{\"type\":\"json_object\"}")
