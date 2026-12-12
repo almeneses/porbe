@@ -158,6 +158,8 @@ export interface PortfolioSummary {
   foreignCurrencyPositions: number
   positions: PortfolioPosition[]
   issues: PortfolioValuationIssue[]
+  pocketYield?: number
+  pocketCashUsd?: number
 }
 
 /** Posición de un ticker reconstruida al cierre de una semana. */

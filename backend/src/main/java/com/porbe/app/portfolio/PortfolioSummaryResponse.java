@@ -27,5 +27,6 @@ public record PortfolioSummaryResponse(
         int foreignCurrencyPositions,
         List<PortfolioPositionResponse> positions,
         List<PortfolioValuationIssue> issues,
-        BigDecimal pocketYield) {
+        BigDecimal pocketYield,
+        BigDecimal pocketCashUsd) {
 }

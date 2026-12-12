@@ -54,9 +54,10 @@ export function PocketsPage() {
     }
   }
 
-  const totalBalance = pockets?.reduce((sum, pocket) => sum + (pocket.balanceBase ?? 0), 0) ?? 0
-  const totalYield = pockets?.reduce((sum, pocket) => sum + (pocket.accruedYieldBase ?? 0), 0) ?? 0
-  const missingFx = pockets?.some((pocket) => pocket.balanceBase == null) ?? false
+  const openPockets = pockets?.filter((pocket) => pocket.status !== 'CLOSED')
+  const totalBalance = openPockets?.reduce((sum, pocket) => sum + (pocket.balanceBase ?? 0), 0) ?? 0
+  const totalYield = openPockets?.reduce((sum, pocket) => sum + (pocket.accruedYieldBase ?? 0), 0) ?? 0
+  const missingFx = openPockets?.some((pocket) => pocket.balanceBase == null) ?? false
 
   return (
     <div className="operations-page page-enter">

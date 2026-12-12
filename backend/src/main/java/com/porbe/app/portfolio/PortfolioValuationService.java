@@ -108,9 +108,15 @@ public class PortfolioValuationService {
         var unrealizedGain = sumAmounts(eligiblePositions, PortfolioPositionResponse::unrealizedGain);
         var totalPurchases = calculator.totalPurchases();
         var totalGain = realizedGain.add(unrealizedGain).add(dividends);
-        var cashBalance = calculator.cashBalance().add(pocketAccrual.cashValue());
+        var pocketFx = PortfolioValuationCalculator.latestPrice(fxHistory, cutoff);
+        var usdCashValue = pocketAccrual.usdCash().signum() == 0 || pocketFx == null
+                ? BigDecimal.ZERO
+                : pocketAccrual.usdCash().multiply(pocketFx.getClose());
+        var cashBalance = calculator.cashBalance().add(pocketAccrual.copCash());
         var netContributions = calculator.netContributions();
-        var portfolioValue = marketValue.add(cashBalance).add(pocketAccrual.assetValue());
+        var portfolioValue = marketValue.add(cashBalance)
+                .add(pocketAccrual.assetValue())
+                .add(usdCashValue);
         var unpriced = (int) positions.stream()
                 .filter(position -> !position.closed() && !position.foreignCurrency() && !position.valued())
                 .count();
@@ -143,7 +149,8 @@ public class PortfolioValuationService {
                 foreign,
                 positions,
                 issues,
-                pocketAccrual.totalYield());
+                pocketAccrual.totalYield(),
+                pocketAccrual.usdCash());
     }
 
     private Map<String, MarketInstrument> instrumentsByTicker(java.util.Set<String> tickers) {

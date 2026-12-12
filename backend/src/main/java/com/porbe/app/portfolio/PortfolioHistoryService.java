@@ -225,8 +225,14 @@ public class PortfolioHistoryService {
                 .map(position -> position.marketValue().subtract(position.costBasis()))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         var totalGain = realizedGain.add(unrealizedGain).add(dividends);
-        var cashBalance = calculator.cashBalance().add(pocketAccrual.cashValue());
-        var portfolioValue = marketValue.add(cashBalance).add(pocketAccrual.assetValue());
+        var pocketFx = latestPrice(prices.get("COP=X"), week);
+        var usdCashValue = pocketAccrual.usdCash().signum() == 0 || pocketFx == null
+                ? BigDecimal.ZERO
+                : pocketAccrual.usdCash().multiply(pocketFx.getClose());
+        var cashBalance = calculator.cashBalance().add(pocketAccrual.copCash());
+        var portfolioValue = marketValue.add(cashBalance)
+                .add(pocketAccrual.assetValue())
+                .add(usdCashValue);
         var nominalVariation = previousPortfolioValue == null
                 ? null
                 : portfolioValue.subtract(previousPortfolioValue);
