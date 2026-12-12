@@ -3,11 +3,16 @@ package com.porbe.app.report;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.math.BigDecimal;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
+
+import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -54,6 +59,54 @@ class PortfolioReportAiNoteServiceTest {
                 .contains("Ecopetrol", "Resultado del periodo: 200 (10%)")
                 .contains("Cierres comparados para el rendimiento: 2026-01-02 a 2026-01-16")
                 .contains("Rentabilidad total: " + expectedReturn);
+    }
+
+    @Test
+    void createsANoteWithDeepSeekThroughTheOpenAiCompatibleApi() throws Exception {
+        var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        var requestBody = new AtomicReference<String>();
+        var authorization = new AtomicReference<String>();
+        var mapper = new ObjectMapper();
+        server.createContext("/chat/completions", exchange -> {
+            requestBody.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            authorization.set(exchange.getRequestHeaders().getFirst("Authorization"));
+            var content = "{\"title\":\"☀️ Un periodo tranquilo\",\"body\":\"El portafolio avanzó sin sobresaltos. 🙂\",\"actions\":[],\"sources\":[]}";
+            var response = "{\"choices\":[{\"message\":{\"content\":" + mapper.writeValueAsString(content) + "}}]}";
+            var bytes = response.getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, bytes.length);
+            try (var output = exchange.getResponseBody()) {
+                output.write(bytes);
+            }
+        });
+        server.start();
+        try {
+            var service = new PortfolioReportAiNoteService(new ObjectMapper(), "", "read-only", 5,
+                    "deepseek", "test-key", "http://127.0.0.1:" + server.getAddress().getPort(), "deepseek-flash");
+            var settings = new PortfolioReportAiSettings(true, "gpt-5.5", "high");
+
+            var info = service.info(settings);
+            assertThat(info.model()).isEqualTo("deepseek-flash");
+            assertThat(info.effort()).isEqualTo("medium");
+            assertThat(info.catalogAvailable()).isTrue();
+            assertThat(info.models()).singleElement().satisfies(model -> {
+                assertThat(model.model()).isEqualTo("deepseek-flash");
+                assertThat(model.name()).contains("DeepSeek V4.1 Flash 1017");
+                assertThat(model.efforts()).containsExactly("medium");
+            });
+
+            var note = service.create(data(BigDecimal.ZERO), settings);
+            assertThat(note.title()).contains("Un periodo tranquilo");
+            assertThat(note.body()).contains("avanzó");
+            assertThat(note.actions()).isEmpty();
+            assertThat(authorization.get()).isEqualTo("Bearer test-key");
+            assertThat(requestBody.get()).contains("\"model\":\"deepseek-flash\"")
+                    .contains("\"response_format\":{\"type\":\"json_object\"}")
+                    .contains("Resultado del periodo: 200 (10%)")
+                    .contains("no tienes búsqueda web");
+        } finally {
+            server.stop(0);
+        }
     }
 
     @Test

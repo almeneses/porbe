@@ -54,9 +54,13 @@ app:
     schedule-initial-delay-ms: ${PORTFOLIO_REPORT_SCHEDULE_INITIAL_DELAY_MS:45000}
     browser-executable: ${PORTFOLIO_REPORT_BROWSER_EXECUTABLE:}
     ai:
+      provider: ${AI_PROVIDER:codex}
       codex-command: ${CODEX_COMMAND:codex}
       sandbox: ${CODEX_SANDBOX:read-only}
-      timeout-seconds: ${CODEX_TIMEOUT_SECONDS:120}
+      timeout-seconds: ${AI_TIMEOUT_SECONDS:120}
+      deepseek-api-key: ${DEEPSEEK_API_KEY:}
+      deepseek-base-url: ${DEEPSEEK_BASE_URL:https://api.deepseek.com}
+      deepseek-model: ${DEEPSEEK_MODEL:deepseek-flash}
   whatsapp:
     enabled: ${WHATSAPP_ENABLED:false}
     base-url: ${WHATSAPP_SERVICE_URL:http://localhost:3001}
