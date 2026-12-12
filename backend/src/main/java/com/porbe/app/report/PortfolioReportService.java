@@ -1,6 +1,10 @@
 package com.porbe.app.report;
 
+import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.LinkedHashMap;
 import java.util.Locale;
@@ -8,6 +12,7 @@ import com.porbe.app.operation.OperationType;
 import com.porbe.app.operation.PortfolioOperation;
 import com.porbe.app.operation.PortfolioOperationRepository;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
 /** Coordina cálculo, renderizado, persistencia, descarga y entrega de informes. */
@@ -15,6 +20,7 @@ import org.springframework.stereotype.Service;
 public class PortfolioReportService {
 
     private static final org.slf4j.Logger LOGGER = LoggerFactory.getLogger(PortfolioReportService.class);
+    private static final Duration DELIVERY_LEASE = Duration.ofMinutes(5);
 
     private final PortfolioReportCalculator calculator;
     private final PortfolioReportAiNoteService aiNoteService;
@@ -27,6 +33,8 @@ public class PortfolioReportService {
     private final PortfolioOperationRepository operationRepository;
     private final PortfolioReportAiGuidanceService guidanceService;
     private final com.porbe.app.portfolio.PortfolioHistoryService historyService;
+    private final PortfolioReportDeliveryRepository deliveryRepository;
+    private final Clock clock;
 
     public PortfolioReportService(
             PortfolioReportCalculator calculator,
@@ -39,7 +47,9 @@ public class PortfolioReportService {
             com.porbe.app.portfolio.PortfolioService portfolioService,
             PortfolioOperationRepository operationRepository,
             PortfolioReportAiGuidanceService guidanceService,
-            com.porbe.app.portfolio.PortfolioHistoryService historyService) {
+            com.porbe.app.portfolio.PortfolioHistoryService historyService,
+            PortfolioReportDeliveryRepository deliveryRepository,
+            Clock clock) {
         this.calculator = calculator;
         this.aiNoteService = aiNoteService;
         this.scheduleService = scheduleService;
@@ -51,6 +61,8 @@ public class PortfolioReportService {
         this.operationRepository = operationRepository;
         this.guidanceService = guidanceService;
         this.historyService = historyService;
+        this.deliveryRepository = deliveryRepository;
+        this.clock = clock;
     }
 
     public PortfolioReportListItem generate(
@@ -103,26 +115,43 @@ public class PortfolioReportService {
     }
 
     public PortfolioReportListItem deliver(Long reportId, Long recipientId) {
-        return deliver(reportId, recipientService.active(recipientId).getPhoneNumber());
+        return deliverTo(reportId, recipientService.active(recipientId));
     }
 
-    /** Registra el intento antes de llamar al servicio externo y conserva el resultado legible. */
-    private PortfolioReportListItem deliver(Long reportId, String recipient) {
+    /** Registra el intento antes de llamar al servicio externo y conserva el resultado por destinatario. */
+    private PortfolioReportListItem deliverTo(Long reportId, WhatsAppRecipient recipient) {
         var report = readyReport(reportId);
-        report.markDelivery("PENDING", "Enviando el informe por WhatsApp Web…");
+        var now = now();
+        var delivery = claim(report, recipient, now);
+        if (delivery == null) {
+            return toListItem(report);
+        }
+        report.markDelivery(
+                PortfolioReport.DELIVERY_PENDING,
+                "Enviando el informe por WhatsApp Web…");
         repository.save(report);
         try {
-            var result = deliveryProvider.deliver(report, recipient);
-            report.markDelivery(result.status(), result.message());
-            return toListItem(repository.save(report));
+            var result = deliveryProvider.deliver(report, recipient.getPhoneNumber());
+            if (PortfolioReport.DELIVERY_SENT.equals(result.status())) {
+                delivery.markSent(result.message(), now);
+            } else {
+                delivery.markFailed(result.message(), now);
+            }
+            deliveryRepository.save(delivery);
         } catch (RuntimeException exception) {
-            report.markDelivery("FAILED", exception.getMessage());
+            delivery.markFailed(exception.getMessage(), now);
+            deliveryRepository.save(delivery);
+            report.markDelivery(PortfolioReport.DELIVERY_FAILED, exception.getMessage());
             repository.save(report);
             throw exception;
         }
+        report.markDelivery(
+                delivery.isSent() ? PortfolioReport.DELIVERY_SENT : PortfolioReport.DELIVERY_FAILED,
+                delivery.getMessage());
+        return toListItem(repository.save(report));
     }
 
-    /** Entrega el mismo informe a todos los destinatarios activos y conserva un resumen único. */
+    /** Entrega solo a quien falta y conserva el resumen del informe para la interfaz. */
     public PortfolioReportListItem deliverToActiveRecipients(Long reportId) {
         var report = readyReport(reportId);
         var recipients = recipientService.active();
@@ -130,26 +159,93 @@ public class PortfolioReportService {
             var message = recipients.isEmpty()
                     ? "No hay destinatarios de WhatsApp activos."
                     : "El servicio de WhatsApp Web está desactivado.";
-            report.markDelivery("NOT_CONFIGURED", message);
+            report.markDelivery(PortfolioReport.DELIVERY_NOT_CONFIGURED, message);
             return toListItem(repository.save(report));
         }
 
-        report.markDelivery("PENDING", "Enviando el informe por WhatsApp Web…");
+        var now = now();
+        report.markDelivery(
+                PortfolioReport.DELIVERY_PENDING,
+                "Enviando el informe por WhatsApp Web…");
         repository.save(report);
-        var sent = 0;
         for (var recipient : recipients) {
+            var delivery = claim(report, recipient, now);
+            if (delivery == null) {
+                continue;
+            }
             try {
-                if ("SENT".equals(deliveryProvider.deliver(report, recipient.getPhoneNumber()).status())) {
-                    sent++;
+                var result = deliveryProvider.deliver(report, recipient.getPhoneNumber());
+                if (PortfolioReport.DELIVERY_SENT.equals(result.status())) {
+                    delivery.markSent(result.message(), now);
+                } else {
+                    delivery.markFailed(result.message(), now);
                 }
             } catch (RuntimeException exception) {
+                delivery.markFailed(exception.getMessage(), now);
                 LOGGER.warn("No fue posible entregar el informe {} al destinatario {}.",
                         reportId, recipient.getId(), exception);
             }
+            deliveryRepository.save(delivery);
         }
-        var status = sent == recipients.size() ? "SENT" : "FAILED";
-        report.markDelivery(status, "Informe enviado a " + sent + " de " + recipients.size() + " destinatario(s).");
+
+        var deliveries = deliveryRepository.findByReportId(reportId).stream()
+                .collect(java.util.stream.Collectors.toMap(
+                        PortfolioReportDelivery::getPhoneNumber, delivery -> delivery, (first, second) -> second));
+        var sent = recipients.stream()
+                .map(recipient -> deliveries.get(recipient.getPhoneNumber()))
+                .filter(delivery -> delivery != null && delivery.isSent())
+                .count();
+        var stillPending = recipients.stream()
+                .map(recipient -> deliveries.get(recipient.getPhoneNumber()))
+                .anyMatch(delivery -> delivery != null && delivery.isPending()
+                        && !delivery.isStale(now, DELIVERY_LEASE));
+
+        if (sent == recipients.size()) {
+            report.markDelivery(
+                    PortfolioReport.DELIVERY_SENT,
+                    "Informe enviado a " + sent + " de " + recipients.size() + " destinatario(s).");
+        } else if (stillPending) {
+            report.markDelivery(
+                    PortfolioReport.DELIVERY_PENDING,
+                    "Envío en curso: " + sent + " de " + recipients.size() + " destinatario(s) confirmados.");
+        } else {
+            report.markDelivery(
+                    PortfolioReport.DELIVERY_FAILED,
+                    "Informe enviado a " + sent + " de " + recipients.size() + " destinatario(s).");
+        }
         return toListItem(repository.save(report));
+    }
+
+    /**
+     * Reclama el destinatario antes de enviar. Un SENT no se repite y un PENDING
+     * vigente pertenece a otra petición; uno vencido se puede reintentar.
+     */
+    private PortfolioReportDelivery claim(PortfolioReport report, WhatsAppRecipient recipient, OffsetDateTime now) {
+        var phone = recipient.getPhoneNumber();
+        var existing = deliveryRepository.findByReportIdAndPhoneNumber(report.getId(), phone).orElse(null);
+        if (existing != null && (existing.isSent()
+                || (existing.isPending() && !existing.isStale(now, DELIVERY_LEASE)))) {
+            return null;
+        }
+        if (existing == null) {
+            try {
+                return deliveryRepository.saveAndFlush(new PortfolioReportDelivery(report, recipient, now));
+            } catch (DataIntegrityViolationException exception) {
+                existing = deliveryRepository.findByReportIdAndPhoneNumber(report.getId(), phone).orElse(null);
+                if (existing == null) {
+                    throw exception;
+                }
+                if (existing.isSent() || (existing.isPending() && !existing.isStale(now, DELIVERY_LEASE))) {
+                    return null;
+                }
+            }
+        }
+        existing.markPending(now);
+        return deliveryRepository.saveAndFlush(existing);
+    }
+
+    private OffsetDateTime now() {
+        return OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
     }
 
     public PortfolioReportListItem testDelivery(Long recipientId) {

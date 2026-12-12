@@ -82,12 +82,17 @@ I-R1 a I-R4 estaban asumidos; desde este cambio son **impuestos** por guardas en
 *[Abrir el diagrama interactivo](diagrams/entrega.html).*
 
 ```
+Informe (resumen)
 NOT_CONFIGURED ──(hay destinatarios y canal)──► PENDING ──► SENT
        ▲                                          │
        └──(sin destinatarios o canal apagado)─────┤
                                                   └────────► FAILED
-SENT ──(reenvío explícito del usuario)──► PENDING
-FAILED ──(reintento)──► PENDING
+
+Por destinatario (portfolio_report_delivery)
+(sin fila) ──claim──► PENDING ──► SENT   (terminal: no se repite)
+                         │
+                         ├──► FAILED ──(reintento)──► PENDING
+                         └──(5 min sin confirmar)──► se puede reclamar
 ```
 
 ### Invariantes
@@ -96,12 +101,15 @@ FAILED ──(reintento)──► PENDING
 2. **I-E2** — antes de llamar al proveedor externo se persiste `PENDING`.
 3. **I-E3** — el resultado final resume cuántos destinatarios activos recibieron el informe.
 4. **I-E4** — un fallo de un destinatario no impide intentar los demás.
+5. **I-E5** — una sola fila por informe y teléfono (`uq_portfolio_report_delivery`).
+6. **I-E6** — un `SENT` es terminal: no se vuelve a enviar a ese teléfono.
+7. **I-E7** — un `PENDING` con menos de 5 minutos pertenece a otra petición y se omite; uno vencido se puede reclamar.
 
-### Límite conocido (issue 29, sin corregir)
+### Entrega por destinatario (issue 29, corregido)
 
-El estado es **por informe, no por destinatario**. Si se envía a dos personas y falla una, el informe queda `FAILED` con "enviado a 1 de 2". Al reintentar, se envía otra vez a las dos: la primera recibe un duplicado. En producción hay 14 informes `READY` con entrega `FAILED`, así que el escenario es real. La corrección requiere una tabla de entregas por destinatario con reclamo y vencimiento; quedó priorizada después de los arreglos de ciclo de vida.
+El resumen del informe sigue existiendo para la interfaz, pero la verdad de quién recibió qué vive en `portfolio_report_delivery`. Un reintento reclama solo los teléfonos sin `SENT`; el que ya recibió el informe no vuelve a recibirlo. Si el proceso muere con filas `PENDING`, el reconciliador de arranque las marca `FAILED` y el siguiente intento las retoma.
 
-Concurrencia: dos envíos simultáneos del mismo informe pueden duplicar mensajes. El estado final converge, pero el efecto externo no es idempotente.
+La prueba `PortfolioReportDeliveryTest` fuerza el fallo del primer destinatario, confirma el segundo, reintenta y verifica que el segundo no se envía otra vez. La lección de producción: había 14 informes con entrega `FAILED`, así que el escenario era real.
 
 ---
 
@@ -229,7 +237,7 @@ I-A1 se apoya en un bloqueo pesimista sobre la fila del portafolio y en refresca
 
 ### Estados ilegales alcanzables
 
-- Doble carga simultánea: la comprobación de hash y el `INSERT` no son atómicos. La segunda petición choca con el índice único y devuelve 500 en lugar de `409 ARCHIVO_DUPLICADO` (30). No corrompe datos.
+- Doble carga simultánea: la comprobación de hash y el `INSERT` no son atómicos. La segunda petición choca con el índice único; desde el issue 30 se traduce a `409 ARCHIVO_DUPLICADO` en vez de 500. La prueba `PortfolioImportRaceTest` simula la comprobación perdida.
 - `row_count` es el número de filas del momento de la importación; después de editar o eliminar operaciones no coincide con las filas actuales. La interfaz muestra el conteo real; se documenta como dato histórico.
 - Revertir un lote mientras otra sesión edita una de sus operaciones: el borrado masivo no comprueba la versión de cada fila. Es una ventana estrecha; la auditoría conserva la instantánea.
 
@@ -340,10 +348,10 @@ Estos no son errores por sí mismos; son supuestos que conviene tener escritos p
 | 3 | Doble reclamo de la programación | dos instancias durante un despliegue | informe y WhatsApp duplicados | corregido (26) | `ScheduleClaimConcurrencyTest` |
 | 4 | Pérdida de una edición de operación | dos pestañas o personas | dato financiero pisado y auditoría engañosa | corregido (27) | `OperationConcurrencyTest` |
 | 5 | Estados de informe contradictorios | cualquier camino que llame a los métodos fuera de orden | informe "listo" sin archivos, "fallido" enviado | corregido (28) | `PortfolioReportStateTest` |
-| 6 | Entrega parcial duplicada al reintentar | falla un destinatario y se reintenta | WhatsApp repetido a quien ya lo recibió | **abierto** (29) | pendiente |
-| 7 | Doble importación simultánea devuelve 500 | doble clic o dos pestañas | error genérico; los datos quedan bien | **abierto** (30) | pendiente |
+| 6 | Entrega parcial duplicada al reintentar | falla un destinatario y se reintenta | WhatsApp repetido a quien ya lo recibió | corregido (29) | `PortfolioReportDeliveryTest` |
+| 7 | Doble importación simultánea devuelve 500 | doble clic o dos pestañas | error genérico; los datos quedan bien | corregido (30) | `PortfolioImportRaceTest` |
 
-Prioridad aplicada: primero integridad del dato financiero (1, 4, 5), luego efectos externos duplicados (3), luego estados mentirosos (2). Los dos abiertos no corrompen datos; el 6 afecta a la familia y debería ser el siguiente.
+Prioridad aplicada: primero integridad del dato financiero (1, 4, 5), luego efectos externos duplicados (3), luego estados mentirosos (2). Los dos últimos defectos (6 y 7) quedaron corregidos en el mismo ciclo.
 
 ## 12. Pruebas añadidas
 
