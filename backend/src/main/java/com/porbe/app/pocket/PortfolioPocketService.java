@@ -115,9 +115,9 @@ public class PortfolioPocketService {
     @Transactional
     public void delete(Long portfolioId, Long id) {
         var pocket = find(portfolioId, id);
-        if (!pocket.isClosed() && pocket.yieldAt(today()).signum() > 0) {
+        if (earnedYield(pocket).signum() > 0) {
             throw new IllegalArgumentException(
-                    "El bolsillo ya generó rendimientos. Ciérralo antes de eliminarlo.");
+                    "El bolsillo ya generó rendimientos; no se puede eliminar para no borrar el historial.");
         }
         repository.delete(pocket);
     }
@@ -180,7 +180,12 @@ public class PortfolioPocketService {
                 baseValue(pocket, balance, fx),
                 dailyYield,
                 baseValue(pocket, dailyYield, fx),
-                pocket.getClosedAt());
+                pocket.getClosedAt(),
+                earnedYield(pocket).signum() == 0);
+    }
+
+    private BigDecimal earnedYield(PortfolioPocket pocket) {
+        return pocket.isClosed() ? pocket.yieldAt(pocket.closedDate()) : pocket.yieldAt(today());
     }
 
     private BigDecimal baseValue(PortfolioPocket pocket, BigDecimal amount, MarketPriceDaily fx) {

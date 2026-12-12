@@ -69,7 +69,7 @@ class PortfolioPocketIntegrationTest {
     }
 
     @Test
-    void createsListsAccruesClosesAndDeletesAPocket() throws Exception {
+    void createsListsAccruesAndClosesAPocket() throws Exception {
         var response = mockMvc.perform(post("/api/pockets?portfolioId=" + portfolioId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(pocket(LocalDate.now().minusDays(30), "1000000", "10", 90))
@@ -95,12 +95,8 @@ class PortfolioPocketIntegrationTest {
                         .with(csrf().asHeader()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("CLOSED"))
-                .andExpect(jsonPath("$.closedAt").isNotEmpty());
-
-        mockMvc.perform(delete("/api/pockets/" + id + "?portfolioId=" + portfolioId)
-                        .with(user("admin").roles("ADMIN"))
-                        .with(csrf().asHeader()))
-                .andExpect(status().isNoContent());
+                .andExpect(jsonPath("$.closedAt").isNotEmpty())
+                .andExpect(jsonPath("$.deletable").value(false));
     }
 
     @Test
@@ -146,6 +142,34 @@ class PortfolioPocketIntegrationTest {
                         .with(user("admin").roles("ADMIN"))
                         .with(csrf().asHeader()))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void refusesToDeleteAClosedPocketThatEarnedSoTheHistorySurvives() throws Exception {
+        var id = createPocket("Bolsillo cerrado", "COP", "1000000", "10", LocalDate.now().minusDays(30), 90);
+        mockMvc.perform(post("/api/pockets/" + id + "/close?portfolioId=" + portfolioId)
+                        .with(user("admin").roles("ADMIN"))
+                        .with(csrf().asHeader()))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(delete("/api/pockets/" + id + "?portfolioId=" + portfolioId)
+                        .with(user("admin").roles("ADMIN"))
+                        .with(csrf().asHeader()))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(get("/api/pockets?portfolioId=" + portfolioId)
+                        .with(user("admin").roles("ADMIN")))
+                .andExpect(jsonPath("$[0].status").value("CLOSED"))
+                .andExpect(jsonPath("$[0].deletable").value(false));
+    }
+
+    @Test
+    void deletesAPocketThatDidNotEarnYet() throws Exception {
+        var id = createPocket("Bolsillo del día", "COP", "1000000", "10", LocalDate.now(), 90);
+        mockMvc.perform(delete("/api/pockets/" + id + "?portfolioId=" + portfolioId)
+                        .with(user("admin").roles("ADMIN"))
+                        .with(csrf().asHeader()))
+                .andExpect(status().isNoContent());
     }
 
     @Test

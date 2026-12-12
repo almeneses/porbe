@@ -159,7 +159,7 @@ export function PocketsPage() {
                                 onClick={() => setConfirmation({ kind: 'close', pocket })}><Lock size={15} /></button>
                             </>
                           )}
-                          {pocket.status === 'CLOSED' && (
+                          {pocket.deletable && (
                             <button className="row-action--danger" type="button" aria-label={t('pockets.delete')}
                               title={t('pockets.delete')}
                               onClick={() => setConfirmation({ kind: 'delete', pocket })}><Trash2 size={15} /></button>
