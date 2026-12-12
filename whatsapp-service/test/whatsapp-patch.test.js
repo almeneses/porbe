@@ -4,7 +4,7 @@ const assert = require('node:assert/strict')
 const { readFileSync } = require('node:fs')
 const { test } = require('node:test')
 const { runInNewContext } = require('node:vm')
-const { patchMediaMessage } = require('../scripts/patch-whatsapp')
+const { patchMediaMessage, patchDocumentInterception } = require('../scripts/patch-whatsapp')
 
 test('el parche preserva el ID del mensaje y los datos de envío de imágenes', () => {
   const source = readFileSync(require.resolve('whatsapp-web.js/src/util/Injected/Utils.js'), 'utf8')
@@ -30,4 +30,13 @@ test('el parche preserva el ID del mensaje y los datos de envío de imágenes', 
   assert.equal(message.mimetype, 'image/png')
   assert.equal(patchMediaMessage(patched), patched)
   assert.throws(() => patchMediaMessage('unexpected source'), /Cambió el código/)
+})
+
+test('el parche sirve el HTML fijado también cuando WhatsApp redirige a /login/', () => {
+  const source = "if (req.url() === WhatsWebURL) {\n  req.respond({ body: versionContent });\n}"
+  const patched = patchDocumentInterception(source)
+  assert.match(patched, /req\.resourceType\(\) === 'document'/)
+  assert.match(patched, /startsWith\('https:\/\/web\.whatsapp\.com\/'\)/)
+  assert.equal(patchDocumentInterception(patched), patched)
+  assert.throws(() => patchDocumentInterception('unexpected source'), /Cambió el código/)
 })
