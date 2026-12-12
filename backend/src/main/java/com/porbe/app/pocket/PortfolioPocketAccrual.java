@@ -36,9 +36,9 @@ public final class PortfolioPocketAccrual {
             if (date.isBefore(pocket.getStartDate())) {
                 continue;
             }
-            if (pocket.isClosed() && !date.isBefore(pocket.getClosedAt().toLocalDate())) {
-                var converted = convert(pocket.yieldAt(pocket.getClosedAt().toLocalDate()),
-                        pocket, pocket.getClosedAt().toLocalDate(), fxAtDate, baseCurrency);
+            if (pocket.isClosed() && !date.isBefore(pocket.closedDate())) {
+                var converted = convert(pocket.yieldAt(pocket.closedDate()),
+                        pocket, pocket.closedDate(), fxAtDate, baseCurrency);
                 if (converted == null) {
                     complete = false;
                 } else {

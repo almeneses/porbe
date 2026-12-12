@@ -16,6 +16,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
@@ -31,6 +32,7 @@ public class PortfolioPocket {
 
     private static final int MONEY_SCALE = 8;
     private static final int DAYS_PER_YEAR = 365;
+    private static final ZoneId BUSINESS_ZONE = ZoneId.of("America/Bogota");
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -121,7 +123,7 @@ public class PortfolioPocket {
         if (isClosed()) {
             throw new IllegalStateException("El bolsillo ya está cerrado.");
         }
-        if (at.toLocalDate().isBefore(startDate)) {
+        if (businessDate(at).isBefore(startDate)) {
             throw new IllegalArgumentException("El cierre no puede ser anterior al inicio del bolsillo.");
         }
         this.closedAt = at;
@@ -129,6 +131,15 @@ public class PortfolioPocket {
 
     public LocalDate maturityDate() {
         return startDate.plusDays(termDays);
+    }
+
+    /** Fecha de negocio del cierre; el timestamp puede venir en UTC. */
+    public LocalDate closedDate() {
+        return closedAt == null ? null : businessDate(closedAt);
+    }
+
+    private LocalDate businessDate(OffsetDateTime instant) {
+        return instant.atZoneSameInstant(BUSINESS_ZONE).toLocalDate();
     }
 
     public PocketStatus statusAt(LocalDate date) {
@@ -144,8 +155,8 @@ public class PortfolioPocket {
             return 0;
         }
         var end = date.isBefore(maturityDate()) ? date : maturityDate();
-        if (closedAt != null && closedAt.toLocalDate().isBefore(end)) {
-            end = closedAt.toLocalDate();
+        if (closedAt != null && closedDate().isBefore(end)) {
+            end = closedDate();
         }
         var days = ChronoUnit.DAYS.between(startDate, end);
         return (int) Math.max(0, Math.min(termDays, days));
