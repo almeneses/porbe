@@ -27,7 +27,8 @@ public record PortfolioWeeklySnapshot(
         int unpricedPositions,
         int foreignCurrencyPositions,
         int inconsistentPositions,
-        List<PortfolioWeeklyPositionResponse> positions) {
+        List<PortfolioWeeklyPositionResponse> positions,
+        BigDecimal pocketYield) {
 
     /** Agrega métricas TWR una vez conocido el valor final del cierre. */
     public PortfolioWeeklySnapshot withPerformance(
@@ -57,6 +58,7 @@ public record PortfolioWeeklySnapshot(
                 unpricedPositions,
                 foreignCurrencyPositions,
                 inconsistentPositions,
-                positions);
+                positions,
+                pocketYield);
     }
 }

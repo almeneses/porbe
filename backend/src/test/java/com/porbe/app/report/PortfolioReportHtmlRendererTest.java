@@ -61,7 +61,7 @@ class PortfolioReportHtmlRendererTest {
                 .contains("Cómo ha cambiado tu portafolio")
                 .contains("La que más ayudó")
                 .contains("Ganancias por activo")
-                .contains("Dividendos por acción")
+                .contains("Dividendos y rendimientos")
                 .contains("Rendimiento total")
                 .contains("¿Dónde está invertido tu dinero?")
                 .contains("aria-label=\"Composición por activo\"")

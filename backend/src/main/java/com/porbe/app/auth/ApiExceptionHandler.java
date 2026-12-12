@@ -10,6 +10,7 @@ import com.porbe.app.operation.OperationValidationResponse;
 import com.porbe.app.report.PortfolioReportNotFoundException;
 import com.porbe.app.report.WhatsAppDeliveryException;
 import com.porbe.app.portfolio.PortfolioNotFoundException;
+import com.porbe.app.pocket.PocketNotFoundException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -95,6 +96,12 @@ public class ApiExceptionHandler {
     @ResponseStatus(HttpStatus.NOT_FOUND)
     ApiErrorResponse portfolioNotFound(PortfolioNotFoundException exception) {
         return new ApiErrorResponse("PORTAFOLIO_NO_ENCONTRADO", exception.getMessage());
+    }
+
+    @ExceptionHandler(PocketNotFoundException.class)
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    ApiErrorResponse pocketNotFound(PocketNotFoundException exception) {
+        return new ApiErrorResponse("BOLSILLO_NO_ENCONTRADO", exception.getMessage());
     }
 
     /** Dos pestañas o personas editaron la misma operación: la segunda no pisa a la primera. */

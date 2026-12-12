@@ -1,17 +1,17 @@
 {
   "schemaVersion": 1,
-  "receiptId": "17c64f21-ad1d-4fd6-a8f5-cf231304bf71",
+  "receiptId": "9c057dd0-a5b6-48f5-9384-5219aca7eb26",
   "status": "current",
   "command": "deliver",
   "type": "lifecycle",
   "input": "/home/alejo/projects/porbe/.archify/lifecycle-porbe-states-20261212-154823/candidates/entrega.json",
   "output": "/home/alejo/projects/porbe/docs/diagrams/entrega.html",
   "specification": {
-    "sha256": "f1898e77c65a8c916836137c991844fcb1939c3e161d0e2b9b45838bc629fd6a",
-    "bytes": 3365
+    "sha256": "1ede1a83500ec70382a975ca53264538e4779977f3e78a68722a4cb6dd09a7f6",
+    "bytes": 3191
   },
   "artifact": {
-    "sha256": "929ce8f54454574e8d38ec010fd6e27629f9c0a21e13e9b5d37af661c643ed8c",
-    "bytes": 834907
+    "sha256": "7c5dd306d0a97e81e79672896fe448870255c42cc99130a4012f250c73e68ef2",
+    "bytes": 933811
   }
 }

@@ -7,6 +7,7 @@ import { LoginPage } from './pages/LoginPage'
 import { ImportPage } from './pages/ImportPage'
 import { MarketDataPage } from './pages/MarketDataPage'
 import { OperationsPage } from './pages/OperationsPage'
+import { PocketsPage } from './pages/PocketsPage'
 import { ReportsPage } from './pages/ReportsPage'
 import { SettingsPage } from './pages/SettingsPage'
 
@@ -21,6 +22,7 @@ export function App() {
           <Route path="/resumen" element={<DashboardPage />} />
           <Route path="/historico" element={<HistoryPage />} />
           <Route path="/operaciones" element={<OperationsPage />} />
+          <Route path="/bolsillos" element={<PocketsPage />} />
           <Route path="/importar" element={<ImportPage />} />
           <Route path="/mercado" element={<MarketDataPage />} />
           <Route path="/informes" element={<ReportsPage />} />

@@ -127,7 +127,7 @@
          <section class="kpi-grid">
             <div class="card kpi"><div class="kpi-icon">↗</div><div class="kpi-value" th:text="${report.totalPerformance}">0,00%</div><p class="kpi-label">Rendimiento total</p></div>
             <div class="card kpi"><div class="kpi-icon">+</div><div class="kpi-value" th:text="${report.accumulatedGain}">$ 0</div><p class="kpi-label">Ganancia desde el inicio</p></div>
-            <div class="card kpi"><div class="kpi-icon">♥</div><div class="kpi-value" th:text="${report.accumulatedDividends}">$ 0</div><p class="kpi-label">Dividendos recibidos</p></div>
+            <div class="card kpi"><div class="kpi-icon">♥</div><div class="kpi-value" th:text="${report.accumulatedDividends}">$ 0</div><p class="kpi-label">Dividendos y rendimientos</p></div>
             <div class="card kpi"><div class="kpi-icon">$</div><div class="kpi-value" th:text="${report.netContributions}">$ 0</div><p class="kpi-label">Dinero aportado</p></div>
         </section>
 
@@ -151,10 +151,10 @@
             </article>
             <article class="card performance-card">
                 <header>
-                    <h3>Dividendos por acción</h3>
-                    <p>Dividendos acumulados recibidos por cada acción.</p>
+                    <h3>Dividendos y rendimientos</h3>
+                    <p>Dividendos de acciones y rendimientos acumulados de bolsillos y CDTs.</p>
                 </header>
-                <p class="performance-empty" th:if="${report.dividendsByAsset.isEmpty()}">Aún no hay dividendos para mostrar.</p>
+                <p class="performance-empty" th:if="${report.dividendsByAsset.isEmpty()}">Aún no hay dividendos ni rendimientos para mostrar.</p>
                 <div class="performance-bars" th:unless="${report.dividendsByAsset.isEmpty()}">
                     <div class="performance-bar" th:each="item : ${report.dividendsByAsset}">
                         <div class="performance-heading">

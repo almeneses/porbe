@@ -8,6 +8,8 @@ import com.porbe.app.market.MarketInstrument;
 import com.porbe.app.market.MarketInstrumentRepository;
 import com.porbe.app.market.MarketPriceDailyRepository;
 import com.porbe.app.operation.PortfolioOperationRepository;
+import com.porbe.app.pocket.PortfolioPocketAccrual;
+import com.porbe.app.pocket.PortfolioPocketRepository;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
@@ -30,6 +32,7 @@ public class PortfolioValuationService {
     private final PortfolioOperationRepository operationRepository;
     private final MarketInstrumentRepository instrumentRepository;
     private final MarketPriceDailyRepository priceRepository;
+    private final PortfolioPocketRepository pocketRepository;
     private final Clock clock;
 
     public PortfolioValuationService(
@@ -37,11 +40,13 @@ public class PortfolioValuationService {
             PortfolioOperationRepository operationRepository,
             MarketInstrumentRepository instrumentRepository,
             MarketPriceDailyRepository priceRepository,
+            PortfolioPocketRepository pocketRepository,
             Clock clock) {
         this.portfolioService = portfolioService;
         this.operationRepository = operationRepository;
         this.instrumentRepository = instrumentRepository;
         this.priceRepository = priceRepository;
+        this.pocketRepository = pocketRepository;
         this.clock = clock;
     }
 
@@ -62,6 +67,9 @@ public class PortfolioValuationService {
             priceRepository.findByInstrumentAndPriceDateLessThanEqualOrderByPriceDateAsc(dollar, cutoff)
                     .forEach(price -> fxHistory.put(price.getPriceDate(), price));
         }
+        var pockets = pocketRepository.findAllByPortfolioOrderByStartDateAscIdAsc(portfolio);
+        var pocketAccrual = PortfolioPocketAccrual.accrue(
+                pockets, cutoff, date -> PortfolioValuationCalculator.latestPrice(fxHistory, date), baseCurrency);
         var calculator = new PortfolioValuationCalculator(baseCurrency, instruments,
                 date -> PortfolioValuationCalculator.latestPrice(fxHistory, date));
         operations.forEach(calculator::apply);
@@ -94,14 +102,15 @@ public class PortfolioValuationService {
                 .toList();
         var marketValue = sumAmounts(eligiblePositions, PortfolioPositionResponse::marketValue);
         var costBasis = sumAmounts(eligiblePositions, PortfolioPositionResponse::costBasis);
-        var dividends = sumAmounts(eligiblePositions, PortfolioPositionResponse::dividends);
+        var dividends = sumAmounts(eligiblePositions, PortfolioPositionResponse::dividends)
+                .add(pocketAccrual.totalYield());
         var realizedGain = sumAmounts(eligiblePositions, PortfolioPositionResponse::realizedGain);
         var unrealizedGain = sumAmounts(eligiblePositions, PortfolioPositionResponse::unrealizedGain);
         var totalPurchases = calculator.totalPurchases();
         var totalGain = realizedGain.add(unrealizedGain).add(dividends);
-        var cashBalance = calculator.cashBalance();
+        var cashBalance = calculator.cashBalance().add(pocketAccrual.cashValue());
         var netContributions = calculator.netContributions();
-        var portfolioValue = marketValue.add(cashBalance);
+        var portfolioValue = marketValue.add(cashBalance).add(pocketAccrual.assetValue());
         var unpriced = (int) positions.stream()
                 .filter(position -> !position.closed() && !position.foreignCurrency() && !position.valued())
                 .count();
@@ -129,11 +138,12 @@ public class PortfolioValuationService {
                 roundMoney(unrealizedGain),
                 roundMoney(totalGain),
                 returnRate(totalGain, totalPurchases),
-                issues.isEmpty() && unpriced == 0 && foreign == 0,
+                issues.isEmpty() && unpriced == 0 && foreign == 0 && pocketAccrual.complete(),
                 unpriced,
                 foreign,
                 positions,
-                issues);
+                issues,
+                pocketAccrual.totalYield());
     }
 
     private Map<String, MarketInstrument> instrumentsByTicker(java.util.Set<String> tickers) {
