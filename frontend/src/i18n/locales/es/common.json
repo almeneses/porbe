@@ -632,7 +632,6 @@
     "missingFx": "Falta la tasa USD/COP para valorar un bolsillo en USD.",
     "emptyTitle": "Aún no tienes bolsillos",
     "emptyBody": "Registra los dólares o pesos que están fuera de inversión y su tasa efectiva anual.",
-    "days": "{{count}} días",
     "until": "Vence {{date}}",
     "daily": "≈ {{amount}} al día",
     "edit": "Editar",
@@ -681,6 +680,8 @@
       "close": "Cerrar",
       "saveError": "No fue posible guardar el bolsillo.",
       "numberError": "Revisa el monto, la tasa y el plazo."
-    }
+    },
+    "days_one": "{{count}} día",
+    "days_other": "{{count}} días"
   }
 }

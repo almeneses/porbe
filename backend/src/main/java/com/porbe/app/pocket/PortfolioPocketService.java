@@ -3,7 +3,9 @@ package com.porbe.app.pocket;
 import com.porbe.app.market.MarketInstrumentRepository;
 import com.porbe.app.market.MarketPriceDaily;
 import com.porbe.app.market.MarketPriceDailyRepository;
+import com.porbe.app.portfolio.PortfolioPositionResponse;
 import com.porbe.app.portfolio.PortfolioService;
+import com.porbe.app.portfolio.PortfolioValuationService;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
@@ -27,6 +29,7 @@ public class PortfolioPocketService {
 
     private final PortfolioPocketRepository repository;
     private final PortfolioService portfolioService;
+    private final PortfolioValuationService valuationService;
     private final MarketInstrumentRepository instrumentRepository;
     private final MarketPriceDailyRepository priceRepository;
     private final Clock clock;
@@ -34,11 +37,13 @@ public class PortfolioPocketService {
     public PortfolioPocketService(
             PortfolioPocketRepository repository,
             PortfolioService portfolioService,
+            PortfolioValuationService valuationService,
             MarketInstrumentRepository instrumentRepository,
             MarketPriceDailyRepository priceRepository,
             Clock clock) {
         this.repository = repository;
         this.portfolioService = portfolioService;
+        this.valuationService = valuationService;
         this.instrumentRepository = instrumentRepository;
         this.priceRepository = priceRepository;
         this.clock = clock;
@@ -65,6 +70,7 @@ public class PortfolioPocketService {
     public PocketResponse create(Long portfolioId, PocketRequest request) {
         var data = validate(request);
         var portfolio = portfolioService.getPortfolio(portfolioId);
+        ensureFunded(portfolio, data, null);
         var pocket = repository.save(new PortfolioPocket(
                 portfolio,
                 data.name(),
@@ -84,6 +90,7 @@ public class PortfolioPocketService {
             throw new IllegalArgumentException("Un bolsillo cerrado no se puede modificar.");
         }
         var data = validate(request);
+        ensureFunded(pocket.getPortfolio(), data, pocket.getId());
         pocket.update(
                 data.name(),
                 data.type(),
@@ -113,6 +120,30 @@ public class PortfolioPocketService {
                     "El bolsillo ya generó rendimientos. Ciérralo antes de eliminarlo.");
         }
         repository.delete(pocket);
+    }
+
+    /** El principal no puede superar el efectivo disponible en esa moneda. */
+    private void ensureFunded(
+            com.porbe.app.portfolio.Portfolio portfolio,
+            ValidatedPocket data,
+            Long currentPocketId) {
+        var summary = valuationService.currentSummary(portfolio.getId());
+        var available = "USD".equals(data.currency())
+                ? summary.positions().stream()
+                        .filter(position -> "COP=X".equals(position.ticker()))
+                        .map(PortfolioPositionResponse::quantity)
+                        .findFirst()
+                        .orElse(BigDecimal.ZERO)
+                : summary.cashBalance();
+        var committed = repository.findAllByPortfolioOrderByStartDateAscIdAsc(portfolio).stream()
+                .filter(pocket -> !pocket.getId().equals(currentPocketId))
+                .filter(pocket -> pocket.getCurrency().equals(data.currency()))
+                .map(PortfolioPocket::getPrincipal)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        if (committed.add(data.principal()).compareTo(available) > 0) {
+            throw new IllegalArgumentException(
+                    "El portafolio no tiene suficiente efectivo en " + data.currency() + " para ese principal.");
+        }
     }
 
     private PortfolioPocket find(Long portfolioId, Long id) {

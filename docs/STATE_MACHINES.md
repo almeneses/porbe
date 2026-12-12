@@ -388,6 +388,7 @@ El estado no se guarda: se deriva de `start_date`, `term_days` y `closed_at`. So
 4. **I-B4** — al cerrar, el rendimiento acumulado pasa de activo a efectivo; el valor total no cambia ese día.
 5. **I-B5** — un bolsillo en USD se convierte con la tasa USD/COP de la semana. Si falta, la valoración queda incompleta en vez de inventar un precio.
 6. **I-B6** — `closed_at` no puede ser anterior al inicio y no se puede volver a escribir.
+7. **I-B7** — la suma de principales de un mismo bolsillo y moneda no puede superar el efectivo disponible; se valida contra el resumen actual.
 
 ### Integración con la valoración y el informe
 
@@ -399,7 +400,7 @@ El estado no se guarda: se deriva de `start_date`, `term_days` y `closed_at`. So
 ### Pruebas
 
 - `PortfolioPocketTest`: capitalización EA, tope del plazo, cierre, conversión USD y tasa faltante.
-- `PortfolioPocketIntegrationTest`: crear, listar, cerrar y eliminar; fechas y tasas inválidas.
+- `PortfolioPocketIntegrationTest`: crear, listar, cerrar y eliminar; fechas, tasas inválidas y principal mayor que el efectivo.
 - `PocketPortfolioIntegrationTest`: el rendimiento entra en el histórico semanal y en el resumen actual.
 
 ---

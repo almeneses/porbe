@@ -10,7 +10,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.porbe.app.PorbeApplication;
+import com.porbe.app.importer.ImportBatch;
+import com.porbe.app.importer.ImportBatchRepository;
+import com.porbe.app.importer.ImportSourceType;
+import com.porbe.app.operation.OperationType;
+import com.porbe.app.operation.PortfolioOperation;
+import com.porbe.app.operation.PortfolioOperationRepository;
 import com.porbe.app.portfolio.PortfolioService;
+import java.math.BigDecimal;
+import java.util.UUID;
 import java.time.LocalDate;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -29,18 +37,31 @@ class PortfolioPocketIntegrationTest {
     @Autowired private MockMvc mockMvc;
     @Autowired private PortfolioPocketRepository repository;
     @Autowired private PortfolioService portfolioService;
+    @Autowired private PortfolioOperationRepository operationRepository;
+    @Autowired private ImportBatchRepository importBatchRepository;
 
     private Long portfolioId;
 
     @BeforeEach
     void setUp() {
         repository.deleteAll();
-        portfolioId = portfolioService.getOrCreateDefaultPortfolio().getId();
+        operationRepository.deleteAll();
+        importBatchRepository.deleteAll();
+        var portfolio = portfolioService.getOrCreateDefaultPortfolio();
+        portfolioId = portfolio.getId();
+        var batch = importBatchRepository.save(new ImportBatch(
+                portfolio, "pocket-funding.xlsx", "pocket-funding-" + UUID.randomUUID(), 1, "test",
+                ImportSourceType.MANUAL));
+        operationRepository.save(new PortfolioOperation(
+                portfolio, batch, LocalDate.now().minusDays(100), OperationType.DEPOSITO,
+                null, null, null, null, BigDecimal.ZERO, new BigDecimal("5000000"), null));
     }
 
     @AfterEach
     void cleanDatabase() {
         repository.deleteAll();
+        operationRepository.deleteAll();
+        importBatchRepository.deleteAll();
     }
 
     @Test
@@ -90,6 +111,16 @@ class PortfolioPocketIntegrationTest {
         mockMvc.perform(post("/api/pockets?portfolioId=" + portfolioId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(pocket(LocalDate.now().minusDays(1), "1000000", "2000", 90))
+                        .with(user("admin").roles("ADMIN"))
+                        .with(csrf().asHeader()))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void rejectsAPrincipalLargerThanTheAvailableCash() throws Exception {
+        mockMvc.perform(post("/api/pockets?portfolioId=" + portfolioId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(pocket(LocalDate.now().minusDays(1), "6000000", "10", 90))
                         .with(user("admin").roles("ADMIN"))
                         .with(csrf().asHeader()))
                 .andExpect(status().isBadRequest());
