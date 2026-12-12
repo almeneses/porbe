@@ -25,5 +25,6 @@ public record PocketResponse(
         BigDecimal balanceBase,
         BigDecimal dailyYield,
         BigDecimal dailyYieldBase,
-        OffsetDateTime closedAt) {
+        OffsetDateTime closedAt,
+        boolean deletable) {
 }

@@ -22,6 +22,7 @@ export interface Pocket {
   dailyYield: number
   dailyYieldBase: number | null
   closedAt: string | null
+  deletable: boolean
 }
 
 export interface PocketInput {

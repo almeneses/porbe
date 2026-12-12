@@ -60,5 +60,6 @@ function pocket(): Pocket {
     dailyYield: 260,
     dailyYieldBase: 260,
     closedAt: null,
+    deletable: true,
   }
 }
