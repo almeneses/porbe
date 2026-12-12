@@ -3,10 +3,15 @@ package com.porbe.app.system;
 import com.porbe.app.market.MarketDataSchedule;
 import com.porbe.app.market.MarketDataScheduleRepository;
 import com.porbe.app.report.PortfolioReport;
+import com.porbe.app.report.PortfolioReportDelivery;
+import com.porbe.app.report.PortfolioReportDeliveryRepository;
 import com.porbe.app.report.PortfolioReportRepository;
 import com.porbe.app.report.PortfolioReportSchedule;
 import com.porbe.app.report.PortfolioReportScheduleRepository;
 import com.porbe.app.scheduling.WeeklySchedule;
+import java.time.Clock;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
@@ -26,16 +31,22 @@ public class InFlightStateRecovery implements ApplicationRunner {
     private static final Logger LOGGER = LoggerFactory.getLogger(InFlightStateRecovery.class);
 
     private final PortfolioReportRepository reportRepository;
+    private final PortfolioReportDeliveryRepository deliveryRepository;
     private final MarketDataScheduleRepository marketScheduleRepository;
     private final PortfolioReportScheduleRepository reportScheduleRepository;
+    private final Clock clock;
 
     public InFlightStateRecovery(
             PortfolioReportRepository reportRepository,
+            PortfolioReportDeliveryRepository deliveryRepository,
             MarketDataScheduleRepository marketScheduleRepository,
-            PortfolioReportScheduleRepository reportScheduleRepository) {
+            PortfolioReportScheduleRepository reportScheduleRepository,
+            Clock clock) {
         this.reportRepository = reportRepository;
+        this.deliveryRepository = deliveryRepository;
         this.marketScheduleRepository = marketScheduleRepository;
         this.reportScheduleRepository = reportScheduleRepository;
+        this.clock = clock;
     }
 
     @Override
@@ -66,6 +77,14 @@ public class InFlightStateRecovery implements ApplicationRunner {
             recovered++;
         }
 
+        for (var delivery : deliveryRepository.findByStatus(PortfolioReportDelivery.PENDING)) {
+            delivery.markFailed(
+                    "El envío se interrumpió cuando se reinició el servicio; vuelve a enviarlo.",
+                    now());
+            deliveryRepository.save(delivery);
+            recovered++;
+        }
+
         for (var schedule : marketScheduleRepository.findAll()) {
             if (WeeklySchedule.RUNNING.equals(schedule.getLastRunStatus())) {
                 schedule.markFinished(
@@ -87,5 +106,9 @@ public class InFlightStateRecovery implements ApplicationRunner {
         }
 
         return recovered;
+    }
+
+    private OffsetDateTime now() {
+        return OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
     }
 }

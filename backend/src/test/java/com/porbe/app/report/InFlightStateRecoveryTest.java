@@ -27,6 +27,7 @@ class InFlightStateRecoveryTest {
 
     @Autowired private InFlightStateRecovery recovery;
     @Autowired private PortfolioReportRepository reportRepository;
+    @Autowired private PortfolioReportDeliveryRepository deliveryRepository;
     @Autowired private PortfolioReportScheduleRepository reportScheduleRepository;
     @Autowired private MarketDataScheduleRepository marketScheduleRepository;
     @Autowired private PortfolioService portfolioService;
@@ -35,6 +36,7 @@ class InFlightStateRecoveryTest {
 
     @BeforeEach
     void cleanDatabase() {
+        deliveryRepository.deleteAll();
         reportRepository.deleteAll();
         reportScheduleRepository.deleteAll();
         marketScheduleRepository.deleteAll();
@@ -43,6 +45,7 @@ class InFlightStateRecoveryTest {
 
     @AfterEach
     void removeRows() {
+        deliveryRepository.deleteAll();
         reportRepository.deleteAll();
         reportScheduleRepository.deleteAll();
         marketScheduleRepository.deleteAll();
@@ -59,6 +62,8 @@ class InFlightStateRecoveryTest {
         sent.markReady(new byte[] {1, 2}, new byte[] {1, 2}, OffsetDateTime.now());
         sent.markDelivery(PortfolioReport.DELIVERY_SENT, "Informe enviado.");
         reportRepository.save(sent);
+        var delivery = deliveryRepository.save(new PortfolioReportDelivery(
+                delivering, new WhatsAppRecipient("Prueba", "573001111111", true, "test"), OffsetDateTime.now()));
 
         var reportSchedule = reportScheduleRepository.save(new PortfolioReportSchedule(
                 DayOfWeek.FRIDAY, LocalTime.of(17, 30), "America/Bogota", "test"));
@@ -69,7 +74,7 @@ class InFlightStateRecoveryTest {
         marketSchedule.markRunning(OffsetDateTime.now(ZoneId.of("America/Bogota")));
         marketScheduleRepository.save(marketSchedule);
 
-        assertThat(recovery.recover()).isEqualTo(4);
+        assertThat(recovery.recover()).isEqualTo(5);
 
         var recoveredReport = reportRepository.findById(generating.getId()).orElseThrow();
         assertThat(recoveredReport.getStatus()).isEqualTo(PortfolioReport.FAILED);
@@ -78,6 +83,8 @@ class InFlightStateRecoveryTest {
         var recoveredDelivery = reportRepository.findById(delivering.getId()).orElseThrow();
         assertThat(recoveredDelivery.getDeliveryStatus()).isEqualTo(PortfolioReport.DELIVERY_FAILED);
         assertThat(recoveredDelivery.getDeliveryMessage()).contains("envío se interrumpió");
+        assertThat(deliveryRepository.findById(delivery.getId()).orElseThrow().getStatus())
+                .isEqualTo(PortfolioReportDelivery.FAILED);
 
         assertThat(reportRepository.findById(sent.getId()).orElseThrow().getDeliveryStatus())
                 .isEqualTo(PortfolioReport.DELIVERY_SENT);
