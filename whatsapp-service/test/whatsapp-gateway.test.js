@@ -39,6 +39,29 @@ async function setup(t) {
   return { gateway, clients, root, cachePath }
 }
 
+test('limpia los candados de Chromium que dejó un contenedor anterior', async (t) => {
+  const root = await mkdtemp(path.join(tmpdir(), 'porbe-whatsapp-locks-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const profile = path.join(root, 'session-test')
+  await mkdir(profile, { recursive: true })
+  for (const name of ['SingletonLock', 'SingletonCookie', 'SingletonSocket']) {
+    await writeFile(path.join(profile, name), 'viejo')
+  }
+  await writeFile(path.join(root, 'unrelated'), 'keep')
+  const gateway = new WhatsAppGateway({
+    sessionPath: root,
+    clientId: 'test',
+    createClient: () => new EventEmitter(),
+  })
+
+  gateway.clearStaleChromiumLocks()
+
+  for (const name of ['SingletonLock', 'SingletonCookie', 'SingletonSocket']) {
+    await assert.rejects(access(path.join(profile, name)))
+  }
+  await access(path.join(root, 'unrelated'))
+})
+
 test('borra la sesión y caché locales, descarta eventos antiguos y permite vincular y enviar de nuevo', async (t) => {
   const { gateway, clients, root, cachePath } = await setup(t)
   const oldReady = clients[0].listeners('ready')[0]

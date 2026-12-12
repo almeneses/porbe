@@ -8,6 +8,7 @@ const gateway = new WhatsAppGateway({
   sessionPath: process.env.WHATSAPP_SESSION_PATH || '/app/data/auth',
   clientId: process.env.WHATSAPP_CLIENT_ID || 'porbe',
   executablePath: process.env.PUPPETEER_EXECUTABLE_PATH,
+  webVersion: process.env.WHATSAPP_WEB_VERSION || '2.3000.1055790926-alpha',
 })
 const app = createApp({ gateway, internalToken: process.env.WHATSAPP_INTERNAL_TOKEN })
 const server = app.listen(port, '0.0.0.0', () => {
