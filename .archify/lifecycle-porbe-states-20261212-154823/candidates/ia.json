@@ -1,0 +1,183 @@
+{
+  "schema_version": 3,
+  "diagram_type": "lifecycle",
+  "meta": {
+    "title": "Reserva de la indicación de IA",
+    "subtitle": "Porbe · texto editorial y reclamo de generación",
+    "locale": "es",
+    "output": "docs/diagrams/ia.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "git@github.com:almeneses/porbe.git",
+      "revision": "69ebcce94a5480d19ba7a9a3ac38c036551e3f68",
+      "link_mode": "local-only"
+    }
+  },
+  "mainPath": [
+    "nada",
+    "pendiente",
+    "reservada",
+    "usada"
+  ],
+  "states": [
+    {
+      "id": "nada",
+      "type": "start",
+      "label": "Sin indicación",
+      "sublabel": "texto vacío",
+      "tag": "NONE",
+      "sources": [
+        {
+          "path": "backend/src/main/java/com/porbe/app/report/PortfolioReportAiGuidanceService.java",
+          "line": 61,
+          "end_line": 78
+        }
+      ]
+    },
+    {
+      "id": "pendiente",
+      "type": "waiting",
+      "label": "Pendiente",
+      "sublabel": "hay texto sin consumir",
+      "tag": "PENDING",
+      "sources": [
+        {
+          "path": "backend/src/main/java/com/porbe/app/report/PortfolioReportAiGuidanceService.java",
+          "line": 61,
+          "end_line": 78
+        }
+      ]
+    },
+    {
+      "id": "reservada",
+      "type": "active",
+      "label": "Reservada",
+      "sublabel": "una generación la tomó por 10 min",
+      "tag": "claim",
+      "sources": [
+        {
+          "path": "backend/src/main/java/com/porbe/app/report/PortfolioReportAiGuidanceService.java",
+          "line": 61,
+          "end_line": 78
+        }
+      ]
+    },
+    {
+      "id": "usada",
+      "type": "success",
+      "label": "Usada",
+      "sublabel": "consumida por un informe READY",
+      "tag": "USED",
+      "sources": [
+        {
+          "path": "backend/src/main/java/com/porbe/app/report/PortfolioReportAiGuidanceService.java",
+          "line": 80,
+          "end_line": 101
+        }
+      ]
+    },
+    {
+      "id": "cancelada",
+      "type": "neutral",
+      "label": "Cancelada",
+      "sublabel": "texto borrado; revisión consumida",
+      "tag": "terminal",
+      "sources": [
+        {
+          "path": "backend/src/main/java/com/porbe/app/report/PortfolioReportAiGuidanceService.java",
+          "line": 44,
+          "end_line": 58
+        }
+      ]
+    },
+    {
+      "id": "vencida",
+      "type": "failure",
+      "label": "Reserva vencida",
+      "sublabel": "el informe pasa a FAILED",
+      "tag": "10 minutos",
+      "sources": [
+        {
+          "path": "backend/src/main/java/com/porbe/app/report/PortfolioReportAiGuidanceService.java",
+          "line": 61,
+          "end_line": 78
+        }
+      ]
+    }
+  ],
+  "transitions": [
+    {
+      "from": "nada",
+      "to": "pendiente",
+      "label": "guardar texto"
+    },
+    {
+      "from": "pendiente",
+      "to": "reservada",
+      "label": "claim"
+    },
+    {
+      "from": "reservada",
+      "to": "usada",
+      "label": "informe READY"
+    },
+    {
+      "from": "reservada",
+      "to": "pendiente",
+      "label": "release"
+    },
+    {
+      "from": "reservada",
+      "to": "vencida",
+      "label": "10 min sin terminar"
+    },
+    {
+      "from": "vencida",
+      "to": "pendiente",
+      "label": "nueva reserva"
+    },
+    {
+      "from": "pendiente",
+      "to": "cancelada",
+      "label": "cancelar"
+    },
+    {
+      "from": "cancelada",
+      "to": "pendiente",
+      "label": "nuevo texto"
+    },
+    {
+      "from": "usada",
+      "to": "pendiente",
+      "label": "nueva indicación"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Invariantes",
+      "items": [
+        "Una sola generación reserva la indicación de un portafolio",
+        "usedRevision nunca retrocede",
+        "READY y consumo de la revisión ocurren en la misma transacción"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Vencimiento",
+      "items": [
+        "La reserva dura 10 minutos",
+        "Si vence, el informe reservado pasa a FAILED",
+        "La siguiente generación puede tomarla"
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "Concurrencia",
+      "items": [
+        "La fila del portafolio se bloquea de forma pesimista",
+        "La guía se refresca dentro de la transacción"
+      ]
+    }
+  ]
+}

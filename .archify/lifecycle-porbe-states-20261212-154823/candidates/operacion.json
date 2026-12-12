@@ -1,0 +1,145 @@
+{
+  "schema_version": 3,
+  "diagram_type": "lifecycle",
+  "meta": {
+    "title": "Operación del libro",
+    "subtitle": "Porbe · movimiento, auditoría y conflicto de versión",
+    "locale": "es",
+    "output": "docs/diagrams/operacion.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "git@github.com:almeneses/porbe.git",
+      "revision": "69ebcce94a5480d19ba7a9a3ac38c036551e3f68",
+      "link_mode": "local-only"
+    }
+  },
+  "mainPath": [
+    "creada",
+    "actualizada",
+    "eliminada"
+  ],
+  "states": [
+    {
+      "id": "creada",
+      "type": "start",
+      "label": "Creada",
+      "sublabel": "lote MANUAL o IMPORT",
+      "tag": "auditada",
+      "step": "01",
+      "sources": [
+        {
+          "path": "backend/src/main/java/com/porbe/app/operation/OperationManagementService.java",
+          "line": 70,
+          "end_line": 105
+        }
+      ]
+    },
+    {
+      "id": "actualizada",
+      "type": "active",
+      "label": "Actualizada",
+      "sublabel": "snapshot anterior y nuevo",
+      "tag": "UPDATED",
+      "step": "02",
+      "sources": [
+        {
+          "path": "backend/src/main/java/com/porbe/app/operation/OperationManagementService.java",
+          "line": 107,
+          "end_line": 137
+        }
+      ]
+    },
+    {
+      "id": "eliminada",
+      "type": "neutral",
+      "label": "Eliminada",
+      "sublabel": "la auditoría sobrevive",
+      "tag": "DELETED",
+      "sources": [
+        {
+          "path": "backend/src/main/java/com/porbe/app/operation/OperationManagementService.java",
+          "line": 138,
+          "end_line": 160
+        }
+      ]
+    },
+    {
+      "id": "conflicto",
+      "type": "failure",
+      "label": "Conflicto de versión",
+      "sublabel": "la fila no cambia",
+      "tag": "409",
+      "sources": [
+        {
+          "path": "backend/src/main/java/com/porbe/app/operation/PortfolioOperation.java",
+          "line": 70,
+          "end_line": 76
+        }
+      ]
+    }
+  ],
+  "transitions": [
+    {
+      "from": "creada",
+      "to": "actualizada",
+      "label": "editar"
+    },
+    {
+      "from": "actualizada",
+      "to": "actualizada",
+      "label": "editar de nuevo"
+    },
+    {
+      "from": "creada",
+      "to": "eliminada",
+      "label": "eliminar"
+    },
+    {
+      "from": "actualizada",
+      "to": "eliminada",
+      "label": "eliminar"
+    },
+    {
+      "from": "actualizada",
+      "to": "conflicto",
+      "label": "otra edición ya guardó",
+      "variant": "security"
+    },
+    {
+      "from": "conflicto",
+      "to": "actualizada",
+      "label": "recargar y reintentar",
+      "variant": "dashed"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "Invariantes duros",
+      "items": [
+        "Fecha no futura y formato de ticker Yahoo",
+        "El tipo determina ticker, cantidad, precio y comisión",
+        "total = cantidad × precio ± comisión, con tolerancia",
+        "Moneda COP o USD según el tipo"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Invariantes blandos",
+      "items": [
+        "Vender de más deja la posición negativa y se advierte",
+        "Un saldo USD negativo se informa, no se bloquea",
+        "Un ticker con dos monedas se marca para revisión"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "Concurrencia y auditoría",
+      "items": [
+        "version impide pisar una edición más reciente",
+        "La segunda edición recibe 409 CAMBIO_CONCURRENTE",
+        "El cambio y su auditoría viven en la misma transacción"
+      ]
+    }
+  ]
+}

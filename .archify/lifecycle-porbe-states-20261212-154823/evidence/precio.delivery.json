@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "ce4a7f19-3d8c-4925-bd4f-2b3767afc79b",
+  "status": "current",
+  "command": "deliver",
+  "type": "lifecycle",
+  "input": "/home/alejo/projects/porbe/.archify/lifecycle-porbe-states-20261212-154823/candidates/precio.json",
+  "output": "/home/alejo/projects/porbe/docs/diagrams/precio.html",
+  "specification": {
+    "sha256": "b9b5e6b1a31ffea86e47eadfc744846ed280fdafe29c9a98172ecb0524854970",
+    "bytes": 2836
+  },
+  "artifact": {
+    "sha256": "aa995e7c8801dfae0a9c161f00ee6e43efc3282a37493fc149c1fdc6c59d7090",
+    "bytes": 831852
+  }
+}

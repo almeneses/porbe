@@ -1,0 +1,164 @@
+{
+  "schema_version": 3,
+  "diagram_type": "lifecycle",
+  "meta": {
+    "title": "Lote de importación",
+    "subtitle": "Porbe · archivo, validación y reversión",
+    "locale": "es",
+    "output": "docs/diagrams/importacion.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "git@github.com:almeneses/porbe.git",
+      "revision": "69ebcce94a5480d19ba7a9a3ac38c036551e3f68",
+      "link_mode": "local-only"
+    }
+  },
+  "mainPath": [
+    "archivo",
+    "validando",
+    "importado"
+  ],
+  "states": [
+    {
+      "id": "archivo",
+      "type": "start",
+      "label": "Archivo recibido",
+      "sublabel": "xlsx identificado por hash",
+      "tag": "entrada",
+      "sources": [
+        {
+          "path": "backend/src/main/java/com/porbe/app/importer/PortfolioImportService.java",
+          "line": 89,
+          "end_line": 110
+        }
+      ]
+    },
+    {
+      "id": "validando",
+      "type": "decision",
+      "label": "Validando",
+      "sublabel": "encabezados y todas las filas",
+      "tag": "todo o nada",
+      "sources": [
+        {
+          "path": "backend/src/main/java/com/porbe/app/importer/PortfolioImportService.java",
+          "line": 89,
+          "end_line": 118
+        }
+      ]
+    },
+    {
+      "id": "importado",
+      "type": "success",
+      "label": "Importado",
+      "sublabel": "lote y operaciones en una transacción",
+      "tag": "consistente",
+      "sources": [
+        {
+          "path": "backend/src/main/java/com/porbe/app/importer/PortfolioImportService.java",
+          "line": 103,
+          "end_line": 124
+        }
+      ]
+    },
+    {
+      "id": "rechazado",
+      "type": "failure",
+      "label": "Rechazado",
+      "sublabel": "errores de fila devueltos juntos",
+      "tag": "sin cambios",
+      "sources": [
+        {
+          "path": "backend/src/main/java/com/porbe/app/importer/PortfolioImportService.java",
+          "line": 98,
+          "end_line": 101
+        }
+      ]
+    },
+    {
+      "id": "duplicado",
+      "type": "failure",
+      "label": "Duplicado",
+      "sublabel": "el mismo hash ya existe en el portafolio",
+      "tag": "409",
+      "sources": [
+        {
+          "path": "backend/src/main/java/com/porbe/app/importer/PortfolioImportService.java",
+          "line": 93,
+          "end_line": 96
+        }
+      ]
+    },
+    {
+      "id": "revertido",
+      "type": "neutral",
+      "label": "Revertido",
+      "sublabel": "lote eliminado; auditoría conservada",
+      "tag": "terminal",
+      "sources": [
+        {
+          "path": "backend/src/main/java/com/porbe/app/operation/OperationManagementService.java",
+          "line": 174,
+          "end_line": 200
+        }
+      ]
+    }
+  ],
+  "transitions": [
+    {
+      "from": "archivo",
+      "to": "validando",
+      "label": "leer"
+    },
+    {
+      "from": "archivo",
+      "to": "duplicado",
+      "label": "hash ya importado",
+      "variant": "security"
+    },
+    {
+      "from": "validando",
+      "to": "importado",
+      "label": "sin errores"
+    },
+    {
+      "from": "validando",
+      "to": "rechazado",
+      "label": "errores de fila"
+    },
+    {
+      "from": "importado",
+      "to": "revertido",
+      "label": "revertir lote"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "Invariantes",
+      "items": [
+        "El lote y sus operaciones se guardan o se rechazan juntos",
+        "Cada operación pertenece a un lote existente",
+        "Revertir conserva la instantánea en auditoría"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Doble carga · issue #30",
+      "items": [
+        "El hash se comprueba y luego se inserta",
+        "Dos peticiones simultáneas chocan con el índice único",
+        "La segunda devuelve 500 en vez de 409"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Detalles",
+      "items": [
+        "El lote MANUAL desaparece al eliminar su última operación",
+        "row_count es el conteo del momento de importar",
+        "La importación manual no tiene clave de idempotencia"
+      ]
+    }
+  ]
+}

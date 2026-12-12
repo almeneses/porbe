@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "lifecycle",
+  "quality": "showcase",
+  "specification": {
+    "path": "/home/alejo/projects/porbe/.archify/lifecycle-porbe-states-20261212-154823/candidates/informe.json",
+    "sha256": "8092ec11e0becd55f19016cca04b3715da3594922fe68313ba85464f9c113809",
+    "bytes": 3234
+  },
+  "artifact": {
+    "path": "/home/alejo/projects/porbe/docs/diagrams/informe.html",
+    "sha256": "600b7707c8ff7788f184232ed3b61031124aa392291137b1a03d39c2d08fb4ea",
+    "bytes": 834386
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
+  },
+  "diagnostics": [],
+  "diagnosticSummary": {
+    "total": 0,
+    "shown": 0,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "/home/alejo/projects/porbe/docs/diagrams/informe.finalize.json",
+    "summaryReceipt": "/home/alejo/projects/porbe/docs/diagrams/informe.finalize-summary.json",
+    "browserCheckReceipt": "/home/alejo/projects/porbe/docs/diagrams/informe.browser-check.json"
+  },
+  "update": {
+    "status": "update_available",
+    "installedVersion": "3.2.0",
+    "availableVersion": "3.3.5",
+    "releaseNotes": "https://github.com/tt-a1i/archify/releases/tag/v3.3.5",
+    "severity": "normal",
+    "summary": "Fixes the macOS Chrome disk leak in visual-check, speeds up Architecture routing ~28%, adds Thai locale, and ships Light-DOM Explainer and layout updates.",
+    "checkedAt": "2026-12-12T20:48:45.235Z",
+    "source": "cache",
+    "noticeRequired": true,
+    "noticeText": "Archify update: 3.2.0 → 3.3.5. A previous check at 2026-12-12T20:48:45.235Z found a newer release. Release notes: https://github.com/tt-a1i/archify/releases/tag/v3.3.5. Would you like me to update Archify?",
+    "eventKey": "archify@sha256:9bd02384334090925b39bd08475b08853969c123bd8d120e85eefcc11c903277"
+  },
+  "visualReview": "not-requested",
+  "durationMs": 2074,
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  }
+}

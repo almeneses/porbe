@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "bc53abf1-5d83-4065-bd89-ff612bfca8d6",
+  "status": "current",
+  "command": "deliver",
+  "type": "lifecycle",
+  "input": "/home/alejo/projects/porbe/.archify/lifecycle-porbe-states-20261212-154823/candidates/importacion.json",
+  "output": "/home/alejo/projects/porbe/docs/diagrams/importacion.html",
+  "specification": {
+    "sha256": "45790b49ec77c59d995db896d50fa3d8dd7af7044817ed6f68446d7c73aab91e",
+    "bytes": 4075
+  },
+  "artifact": {
+    "sha256": "611c422fab32b33648c6c93f2e845eb3006b913342cf44412e6b8f9e4705ab76",
+    "bytes": 839198
+  }
+}

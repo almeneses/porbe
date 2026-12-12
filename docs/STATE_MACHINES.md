@@ -11,11 +11,20 @@ Convenciones:
 - **Alcanzable**: hay un camino real (reintento, concurrencia o reinicio) que llega a ese estado.
 - Los números entre paréntesis remiten a los issues de GitHub.
 
+Cada máquina tiene su diagrama generado con Archify: una imagen fija para lectura rápida y una versión interactiva con tema claro/oscuro, zoom y exportación. Las fuentes citadas en cada diagrama apuntan al código de este repositorio en el commit `69ebcce`.
+
+- [Informe](diagrams/informe.html) · [Entrega](diagrams/entrega.html) · [Programación semanal](diagrams/programacion.html) · [Precio y cierre](diagrams/precio.html)
+- [Indicación de IA](diagrams/ia.html) · [Importación](diagrams/importacion.html) · [Operación](diagrams/operacion.html) · [WhatsApp Web](diagrams/whatsapp.html)
+
 ---
 
 ## 1. Ciclo de vida del informe
 
 **Dónde**: tabla `portfolio_report`, columnas `status` y `delivery_status`. Clase `PortfolioReport`, servicio `PortfolioReportService`.
+
+![Ciclo de vida del informe](diagrams/informe.png)
+
+*[Abrir el diagrama interactivo](diagrams/informe.html).*
 
 ```
                  markReady (imagen + PDF + fecha)
@@ -68,6 +77,10 @@ I-R1 a I-R4 estaban asumidos; desde este cambio son **impuestos** por guardas en
 
 **Dónde**: `portfolio_report.delivery_status`, `PortfolioReportService.deliver*`, `PortfolioReportDeliveryProvider`.
 
+![Entrega del informe](diagrams/entrega.png)
+
+*[Abrir el diagrama interactivo](diagrams/entrega.html).*
+
 ```
 NOT_CONFIGURED ──(hay destinatarios y canal)──► PENDING ──► SENT
        ▲                                          │
@@ -95,6 +108,10 @@ Concurrencia: dos envíos simultáneos del mismo informe pueden duplicar mensaje
 ## 3. Programación semanal
 
 **Dónde**: `market_data_schedule.last_run_*` y `portfolio_report_schedule.last_run_*`. Clase base `WeeklySchedule`. Clases `MarketDataScheduleService` y `PortfolioReportScheduleService`.
+
+![Programación semanal](diagrams/programacion.png)
+
+*[Abrir el diagrama interactivo](diagrams/programacion.html).*
 
 ```
         claimIfDue (enabled + día/hora + sin ejecución hoy)
@@ -126,6 +143,10 @@ I-P1 e I-P2 estaban asumidos por el orden de llamadas del planificador (`fixedDe
 
 **Dónde**: `market_price_daily.final_close`. `MarketDataPersistenceService`, `MarketPriceDailyRepository`.
 
+![Precio diario y cierre definitivo](diagrams/precio.png)
+
+*[Abrir el diagrama interactivo](diagrams/precio.html).*
+
 ```
    (sin fila) ──► PROVISIONAL ──► FINAL ──► FINAL (corrección del cierre)
                        ▲            │
@@ -156,6 +177,10 @@ I-M4 era el invariante roto: el upsert reemplazaba la fila completa, incluida la
 
 Estados derivados: `NONE` (texto vacío), `PENDING` (`revision > usedRevision`), `USED` (`usedRevision >= revision`).
 
+![Reserva de la indicación de IA](diagrams/ia.png)
+
+*[Abrir el diagrama interactivo](diagrams/ia.html).*
+
 ```
 NONE ◄──── cancelar ──── PENDING ──── generar informe ────► USED
   ▲                        │                                  │
@@ -184,6 +209,10 @@ I-A1 se apoya en un bloqueo pesimista sobre la fila del portafolio y en refresca
 
 **Dónde**: `import_batch` y `portfolio_operation.import_batch_id`.
 
+![Lote de importación](diagrams/importacion.png)
+
+*[Abrir el diagrama interactivo](diagrams/importacion.html).*
+
 ```
 (archivo) ──validar todo──► LOTE + OPERACIONES (una transacción) ──revertir──► (borrado)
                                    │
@@ -209,6 +238,10 @@ I-A1 se apoya en un bloqueo pesimista sobre la fila del portafolio y en refresca
 ## 7. Operación del libro
 
 **Dónde**: `portfolio_operation`, `operation_audit`. `OperationManagementService`, `OperationRules`.
+
+![Operación del libro](diagrams/operacion.png)
+
+*[Abrir el diagrama interactivo](diagrams/operacion.html).*
 
 ```
 (nueva) ──► ACTIVA ──► ACTUALIZADA* ──► ELIMINADA
@@ -245,6 +278,10 @@ Son decisiones deliberadas: bloquear la venta impediría importar libros histór
 ## 8. Sesión de WhatsApp Web (servicio Node)
 
 **Dónde**: `whatsapp-service/src/whatsapp-gateway.js`.
+
+![Sesión de WhatsApp Web](diagrams/whatsapp.png)
+
+*[Abrir el diagrama interactivo](diagrams/whatsapp.html).*
 
 ```
 STARTING ──qr──► QR_REQUIRED ──authenticated──► AUTHENTICATING ──ready──► READY
@@ -317,3 +354,17 @@ Prioridad aplicada: primero integridad del dato financiero (1, 4, 5), luego efec
 - `PortfolioReportStateTest`: transiciones ilegales en el dominio y restricciones en la base.
 
 Ejecución local: `mvn test`. La prueba `PortfolioReportIntegrationTest#generatesAndDownloadsBothReportFormats` necesita Chromium/Playwright; en el contenedor de Maven sin esas librerías falla por entorno, no por lógica.
+
+## 13. Diagramas
+
+Los ocho diagramas se generaron con Archify (`lifecycle`) a partir de las transiciones de este documento. Los PNG son exportaciones del visor para lectura en línea; los HTML son la versión interactiva, con tema claro/oscuro, zoom y fuentes enlazadas al código del commit `69ebcce`.
+
+- `docs/diagrams/informe.html` — generación del informe
+- `docs/diagrams/entrega.html` — entrega y reintentos
+- `docs/diagrams/programacion.html` — programación semanal
+- `docs/diagrams/precio.html` — precio diario y cierre
+- `docs/diagrams/ia.html` — reserva de la indicación
+- `docs/diagrams/importacion.html` — lote de importación
+- `docs/diagrams/operacion.html` — operación del libro
+- `docs/diagrams/whatsapp.html` — sesión de WhatsApp Web
+

@@ -1,0 +1,137 @@
+{
+  "schema_version": 3,
+  "diagram_type": "lifecycle",
+  "meta": {
+    "title": "Entrega del informe",
+    "subtitle": "Porbe · un solo estado para todos los destinatarios",
+    "locale": "es",
+    "output": "docs/diagrams/entrega.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "git@github.com:almeneses/porbe.git",
+      "revision": "69ebcce94a5480d19ba7a9a3ac38c036551e3f68",
+      "link_mode": "local-only"
+    }
+  },
+  "mainPath": [
+    "sin_configurar",
+    "pendiente",
+    "enviado"
+  ],
+  "states": [
+    {
+      "id": "sin_configurar",
+      "type": "start",
+      "label": "Sin configurar",
+      "sublabel": "sin destinatarios o canal apagado",
+      "tag": "NOT_CONFIGURED",
+      "sources": [
+        {
+          "path": "backend/src/main/java/com/porbe/app/report/PortfolioReportService.java",
+          "line": 126,
+          "end_line": 160
+        }
+      ]
+    },
+    {
+      "id": "pendiente",
+      "type": "active",
+      "label": "Pendiente",
+      "sublabel": "llamada a WhatsApp Web en curso",
+      "tag": "PENDING",
+      "sources": [
+        {
+          "path": "backend/src/main/java/com/porbe/app/report/PortfolioReportService.java",
+          "line": 110,
+          "end_line": 160
+        }
+      ]
+    },
+    {
+      "id": "enviado",
+      "type": "success",
+      "label": "Enviado",
+      "sublabel": "todos los activos recibieron",
+      "tag": "SENT",
+      "sources": [
+        {
+          "path": "backend/src/main/java/com/porbe/app/report/PortfolioReportService.java",
+          "line": 126,
+          "end_line": 160
+        }
+      ]
+    },
+    {
+      "id": "fallido",
+      "type": "failure",
+      "label": "Fallido o parcial",
+      "sublabel": "alguno no recibió",
+      "tag": "FAILED",
+      "sources": [
+        {
+          "path": "backend/src/main/java/com/porbe/app/report/PortfolioReportService.java",
+          "line": 126,
+          "end_line": 160
+        }
+      ]
+    }
+  ],
+  "transitions": [
+    {
+      "from": "sin_configurar",
+      "to": "pendiente",
+      "label": "hay destinatarios y canal"
+    },
+    {
+      "from": "pendiente",
+      "to": "enviado",
+      "label": "todos reciben"
+    },
+    {
+      "from": "pendiente",
+      "to": "fallido",
+      "label": "alguno falla"
+    },
+    {
+      "from": "enviado",
+      "to": "pendiente",
+      "label": "reenvío manual",
+      "variant": "dashed",
+      "note": "puede duplicar el mensaje"
+    },
+    {
+      "from": "fallido",
+      "to": "pendiente",
+      "label": "reintento",
+      "note": "hoy reenvía también a quien ya lo recibió"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "Invariantes",
+      "items": [
+        "Solo se entrega un informe READY",
+        "PENDING se guarda antes de llamar a WhatsApp Web",
+        "Un destinatario que falla no impide intentar los demás"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Límite conocido · issue #29",
+      "items": [
+        "El estado es por informe, no por destinatario",
+        "Un fallo parcial queda como FAILED con el conteo",
+        "El reintento reenvía a todos y puede duplicar"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Reinicio",
+      "items": [
+        "Un PENDING interrumpido se marca FAILED al arrancar",
+        "La entrega es de tipo al menos una vez"
+      ]
+    }
+  ]
+}

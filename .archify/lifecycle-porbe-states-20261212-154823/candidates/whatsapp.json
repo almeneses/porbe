@@ -1,0 +1,208 @@
+{
+  "schema_version": 3,
+  "diagram_type": "lifecycle",
+  "meta": {
+    "title": "Sesión de WhatsApp Web",
+    "subtitle": "Porbe · vinculación, envío y reinicio",
+    "locale": "es",
+    "output": "docs/diagrams/whatsapp.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "git@github.com:almeneses/porbe.git",
+      "revision": "69ebcce94a5480d19ba7a9a3ac38c036551e3f68",
+      "link_mode": "local-only"
+    }
+  },
+  "mainPath": [
+    "iniciando",
+    "qr",
+    "autenticando",
+    "listo"
+  ],
+  "states": [
+    {
+      "id": "iniciando",
+      "type": "start",
+      "label": "STARTING",
+      "sublabel": "navegador y sesión local",
+      "tag": "arranque",
+      "sources": [
+        {
+          "path": "whatsapp-service/src/whatsapp-gateway.js",
+          "line": 39,
+          "end_line": 70
+        }
+      ]
+    },
+    {
+      "id": "qr",
+      "type": "waiting",
+      "label": "QR_REQUIRED",
+      "sublabel": "espera el escaneo",
+      "tag": "persona",
+      "sources": [
+        {
+          "path": "whatsapp-service/src/whatsapp-gateway.js",
+          "line": 39,
+          "end_line": 46
+        }
+      ]
+    },
+    {
+      "id": "autenticando",
+      "type": "active",
+      "label": "AUTHENTICATING",
+      "sublabel": "vinculando la sesión",
+      "tag": "en curso",
+      "sources": [
+        {
+          "path": "whatsapp-service/src/whatsapp-gateway.js",
+          "line": 47,
+          "end_line": 49
+        }
+      ]
+    },
+    {
+      "id": "listo",
+      "type": "success",
+      "label": "READY",
+      "sublabel": "puede enviar informes",
+      "tag": "listo",
+      "sources": [
+        {
+          "path": "whatsapp-service/src/whatsapp-gateway.js",
+          "line": 50,
+          "end_line": 55
+        }
+      ]
+    },
+    {
+      "id": "desconectado",
+      "type": "failure",
+      "label": "DISCONNECTED",
+      "sublabel": "sin reconexión automática",
+      "tag": "requiere reset",
+      "sources": [
+        {
+          "path": "whatsapp-service/src/whatsapp-gateway.js",
+          "line": 59,
+          "end_line": 61
+        }
+      ]
+    },
+    {
+      "id": "rechazada",
+      "type": "failure",
+      "label": "AUTH_FAILURE",
+      "sublabel": "WhatsApp rechazó la sesión",
+      "tag": "requiere reset",
+      "sources": [
+        {
+          "path": "whatsapp-service/src/whatsapp-gateway.js",
+          "line": 56,
+          "end_line": 58
+        }
+      ]
+    },
+    {
+      "id": "fallido",
+      "type": "failure",
+      "label": "FAILED",
+      "sublabel": "error de inicio o de QR",
+      "tag": "revisar",
+      "sources": [
+        {
+          "path": "whatsapp-service/src/whatsapp-gateway.js",
+          "line": 64,
+          "end_line": 74
+        }
+      ]
+    }
+  ],
+  "transitions": [
+    {
+      "from": "iniciando",
+      "to": "qr",
+      "label": "evento qr"
+    },
+    {
+      "from": "qr",
+      "to": "autenticando",
+      "label": "authenticated"
+    },
+    {
+      "from": "autenticando",
+      "to": "listo",
+      "label": "ready"
+    },
+    {
+      "from": "iniciando",
+      "to": "fallido",
+      "label": "error de inicio"
+    },
+    {
+      "from": "qr",
+      "to": "fallido",
+      "label": "QR no generado"
+    },
+    {
+      "from": "listo",
+      "to": "desconectado",
+      "label": "disconnected"
+    },
+    {
+      "from": "listo",
+      "to": "rechazada",
+      "label": "auth_failure"
+    },
+    {
+      "from": "desconectado",
+      "to": "iniciando",
+      "label": "reset"
+    },
+    {
+      "from": "rechazada",
+      "to": "iniciando",
+      "label": "reset"
+    },
+    {
+      "from": "fallido",
+      "to": "iniciando",
+      "label": "reset"
+    },
+    {
+      "from": "listo",
+      "to": "iniciando",
+      "label": "reset",
+      "variant": "dashed"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Invariantes",
+      "items": [
+        "Solo se envía en READY",
+        "El reset exige que no haya inicialización, reset ni envío",
+        "Un contador de generación descarta eventos del cliente viejo"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Estados terminales en la práctica",
+      "items": [
+        "DISCONNECTED no se reconecta solo",
+        "AUTH_FAILURE exige reiniciar la sesión",
+        "La interfaz muestra el botón de reinicio"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Envío",
+      "items": [
+        "sending bloquea el reset, no serializa los envíos",
+        "Si el navegador murió sin avisar, el envío falla y queda FAILED"
+      ]
+    }
+  ]
+}

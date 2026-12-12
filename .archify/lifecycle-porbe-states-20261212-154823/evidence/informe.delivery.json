@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "9dd3cea0-2aa5-4a0a-90b8-10cda06b45e2",
+  "status": "current",
+  "command": "deliver",
+  "type": "lifecycle",
+  "input": "/home/alejo/projects/porbe/.archify/lifecycle-porbe-states-20261212-154823/candidates/informe.json",
+  "output": "/home/alejo/projects/porbe/docs/diagrams/informe.html",
+  "specification": {
+    "sha256": "8092ec11e0becd55f19016cca04b3715da3594922fe68313ba85464f9c113809",
+    "bytes": 3234
+  },
+  "artifact": {
+    "sha256": "600b7707c8ff7788f184232ed3b61031124aa392291137b1a03d39c2d08fb4ea",
+    "bytes": 834386
+  }
+}

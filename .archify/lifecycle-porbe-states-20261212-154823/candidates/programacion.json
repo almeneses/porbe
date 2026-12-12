@@ -1,0 +1,159 @@
+{
+  "schema_version": 3,
+  "diagram_type": "lifecycle",
+  "meta": {
+    "title": "Programación semanal",
+    "subtitle": "Porbe · una sola ejecución por fecha local",
+    "locale": "es",
+    "output": "docs/diagrams/programacion.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "git@github.com:almeneses/porbe.git",
+      "revision": "69ebcce94a5480d19ba7a9a3ac38c036551e3f68",
+      "link_mode": "local-only"
+    }
+  },
+  "mainPath": [
+    "sin_ejecutar",
+    "ejecutando",
+    "exito"
+  ],
+  "states": [
+    {
+      "id": "sin_ejecutar",
+      "type": "start",
+      "label": "Sin ejecución",
+      "sublabel": "nunca corrió o toca otra fecha",
+      "tag": "last_run_status nulo",
+      "sources": [
+        {
+          "path": "backend/src/main/java/com/porbe/app/scheduling/WeeklySchedule.java",
+          "line": 76,
+          "end_line": 100
+        }
+      ]
+    },
+    {
+      "id": "ejecutando",
+      "type": "active",
+      "label": "RUNNING",
+      "sublabel": "reclamada antes de trabajar",
+      "tag": "reclamo único",
+      "sources": [
+        {
+          "path": "backend/src/main/java/com/porbe/app/scheduling/WeeklySchedule.java",
+          "line": 102,
+          "end_line": 106
+        }
+      ]
+    },
+    {
+      "id": "exito",
+      "type": "success",
+      "label": "SUCCESS",
+      "sublabel": "terminó completa",
+      "tag": "terminal de la corrida",
+      "sources": [
+        {
+          "path": "backend/src/main/java/com/porbe/app/scheduling/WeeklySchedule.java",
+          "line": 108,
+          "end_line": 111
+        }
+      ]
+    },
+    {
+      "id": "parcial",
+      "type": "neutral",
+      "label": "PARTIAL",
+      "sublabel": "terminó con novedades",
+      "tag": "terminal de la corrida",
+      "sources": [
+        {
+          "path": "backend/src/main/java/com/porbe/app/market/MarketDataScheduledUpdater.java",
+          "line": 29,
+          "end_line": 39
+        }
+      ]
+    },
+    {
+      "id": "fallido",
+      "type": "failure",
+      "label": "FAILED",
+      "sublabel": "no terminó",
+      "tag": "terminal de la corrida",
+      "sources": [
+        {
+          "path": "backend/src/main/java/com/porbe/app/market/MarketDataScheduledUpdater.java",
+          "line": 33,
+          "end_line": 39
+        }
+      ]
+    }
+  ],
+  "transitions": [
+    {
+      "from": "sin_ejecutar",
+      "to": "ejecutando",
+      "label": "vence y reclama"
+    },
+    {
+      "from": "ejecutando",
+      "to": "exito",
+      "label": "sin novedades"
+    },
+    {
+      "from": "ejecutando",
+      "to": "parcial",
+      "label": "tickers o entregas con fallos"
+    },
+    {
+      "from": "ejecutando",
+      "to": "fallido",
+      "label": "excepción o reinicio"
+    },
+    {
+      "from": "exito",
+      "to": "ejecutando",
+      "label": "siguiente semana"
+    },
+    {
+      "from": "parcial",
+      "to": "ejecutando",
+      "label": "siguiente semana"
+    },
+    {
+      "from": "fallido",
+      "to": "ejecutando",
+      "label": "siguiente semana",
+      "note": "no se reintenta el mismo día"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Reclamo",
+      "items": [
+        "Como máximo una ejecución por fecha local",
+        "El SELECT bloquea la fila antes de marcar RUNNING",
+        "Dos instancias durante un despliegue no duplican el trabajo"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Reintentos",
+      "items": [
+        "Un FAILED no se reintenta el mismo día",
+        "El siguiente intento es la semana siguiente",
+        "Un reloj que retrocede podría reclamar dos veces"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Interrupciones",
+      "items": [
+        "Un RUNNING sin proceso se marca FAILED al arrancar",
+        "La ejecución vieja puede terminar y corregir el estado"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "b847da2e-3ca1-4991-b423-345210b6fea0",
+  "status": "current",
+  "command": "deliver",
+  "type": "lifecycle",
+  "input": "/home/alejo/projects/porbe/.archify/lifecycle-porbe-states-20261212-154823/candidates/whatsapp.json",
+  "output": "/home/alejo/projects/porbe/docs/diagrams/whatsapp.html",
+  "specification": {
+    "sha256": "44fe75978ee4c88c356d1cbe010195696f4887c9ffeaa1c9b8ca06ff573f3b55",
+    "bytes": 4563
+  },
+  "artifact": {
+    "sha256": "caa79a362c0a58b54deb1f0b4298fbd3f1178a96a2354341d8bd94d6832be269",
+    "bytes": 846209
+  }
+}

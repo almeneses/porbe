@@ -1,0 +1,111 @@
+{
+  "schema_version": 3,
+  "diagram_type": "lifecycle",
+  "meta": {
+    "title": "Precio diario y cierre definitivo",
+    "subtitle": "Porbe · el cierre confirmado no se degrada",
+    "locale": "es",
+    "output": "docs/diagrams/precio.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "git@github.com:almeneses/porbe.git",
+      "revision": "69ebcce94a5480d19ba7a9a3ac38c036551e3f68",
+      "link_mode": "local-only"
+    }
+  },
+  "mainPath": [
+    "sin_fila",
+    "provisional",
+    "definitivo"
+  ],
+  "states": [
+    {
+      "id": "sin_fila",
+      "type": "start",
+      "label": "Sin fila",
+      "sublabel": "instrumento sin precio para la fecha",
+      "tag": "ausente",
+      "sources": [
+        {
+          "path": "backend/src/main/java/com/porbe/app/market/MarketPriceDailyRepository.java",
+          "line": 20,
+          "end_line": 33
+        }
+      ]
+    },
+    {
+      "id": "provisional",
+      "type": "waiting",
+      "label": "Provisional",
+      "sublabel": "sesión abierta o dato corregible",
+      "tag": "final_close=false",
+      "sources": [
+        {
+          "path": "backend/src/main/java/com/porbe/app/market/MarketPriceDailyRepository.java",
+          "line": 35,
+          "end_line": 44
+        }
+      ]
+    },
+    {
+      "id": "definitivo",
+      "type": "success",
+      "label": "Definitivo",
+      "sublabel": "cierre confirmado del día",
+      "tag": "final_close=true",
+      "sources": [
+        {
+          "path": "backend/src/main/java/com/porbe/app/market/MarketPriceDailyRepository.java",
+          "line": 35,
+          "end_line": 44
+        }
+      ]
+    }
+  ],
+  "transitions": [
+    {
+      "from": "sin_fila",
+      "to": "provisional",
+      "label": "primera vela del día"
+    },
+    {
+      "from": "sin_fila",
+      "to": "definitivo",
+      "label": "primera vela ya cerrada"
+    },
+    {
+      "from": "provisional",
+      "to": "definitivo",
+      "label": "fin de sesión + margen"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "Invariante · issue #25",
+      "items": [
+        "Un cierre definitivo nunca se reemplaza por una vela provisional",
+        "Si la fila ya está cerrada, el UPDATE no aplica",
+        "El INSERT conserva el manejo atómico del conflicto"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "Qué significa provisional",
+      "items": [
+        "La sesión aún no termina o el proveedor puede corregir",
+        "El informe semanal lo cuenta como precio aproximado",
+        "Un cambio de proveedor se trata como corrección"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Supuestos",
+      "items": [
+        "El proveedor no devuelve fechas futuras",
+        "Los precios históricos no se borran",
+        "La serie completa empieza el 2024-01-19"
+      ]
+    }
+  ]
+}

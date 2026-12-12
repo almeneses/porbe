@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "lifecycle",
+  "quality": "showcase",
+  "specification": {
+    "path": "/home/alejo/projects/porbe/.archify/lifecycle-porbe-states-20261212-154823/candidates/precio.json",
+    "sha256": "b9b5e6b1a31ffea86e47eadfc744846ed280fdafe29c9a98172ecb0524854970",
+    "bytes": 2836
+  },
+  "artifact": {
+    "path": "/home/alejo/projects/porbe/docs/diagrams/precio.html",
+    "sha256": "aa995e7c8801dfae0a9c161f00ee6e43efc3282a37493fc149c1fdc6c59d7090",
+    "bytes": 831852
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
+  },
+  "diagnostics": [],
+  "diagnosticSummary": {
+    "total": 0,
+    "shown": 0,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "/home/alejo/projects/porbe/docs/diagrams/precio.finalize.json",
+    "summaryReceipt": "/home/alejo/projects/porbe/docs/diagrams/precio.finalize-summary.json",
+    "browserCheckReceipt": "/home/alejo/projects/porbe/docs/diagrams/precio.browser-check.json"
+  },
+  "update": {
+    "status": "update_available",
+    "installedVersion": "3.2.0",
+    "availableVersion": "3.3.5",
+    "releaseNotes": "https://github.com/tt-a1i/archify/releases/tag/v3.3.5",
+    "severity": "normal",
+    "summary": "Fixes the macOS Chrome disk leak in visual-check, speeds up Architecture routing ~28%, adds Thai locale, and ships Light-DOM Explainer and layout updates.",
+    "checkedAt": "2026-12-12T20:48:45.235Z",
+    "source": "cache",
+    "noticeRequired": true,
+    "noticeText": "Archify update: 3.2.0 → 3.3.5. A previous check at 2026-12-12T20:48:45.235Z found a newer release. Release notes: https://github.com/tt-a1i/archify/releases/tag/v3.3.5. Would you like me to update Archify?",
+    "eventKey": "archify@sha256:9bd02384334090925b39bd08475b08853969c123bd8d120e85eefcc11c903277"
+  },
+  "visualReview": "not-requested",
+  "durationMs": 2172,
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  }
+}
