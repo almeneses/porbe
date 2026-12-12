@@ -315,7 +315,12 @@ public class PortfolioReportAiNoteService {
                 ? List.<PortfolioReportTemplateModel.Source>of()
                 : generated.sources().stream().filter(source -> source != null).toList();
         return new PortfolioReportTemplateModel.Note(
-                generated.title().trim(), generated.body().trim(), actions, sources);
+                htmlBold(generated.title().trim()), htmlBold(generated.body().trim()), actions, sources);
+    }
+
+    /** El prompt pide HTML; algunos modelos responden con negritas Markdown. */
+    private String htmlBold(String text) {
+        return text.replaceAll("\\*\\*([^*]+)\\*\\*", "<strong>$1</strong>");
     }
 
     private String stripFence(String content) {
