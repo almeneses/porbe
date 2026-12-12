@@ -112,8 +112,15 @@ public class PortfolioReportCalculator {
                 .map(week -> new PortfolioReportChartPoint(
                         week.weekEnding(), week.portfolioValue(), week.netContributions()))
                 .toList();
-        var gainsByAsset = assetValues(end.positions(), PortfolioWeeklyPositionResponse::totalGain, true);
-        var dividendsByAsset = assetValues(end.positions(), PortfolioWeeklyPositionResponse::dividends, false);
+        var gainsByAsset = new ArrayList<>(assetValues(end.positions(), PortfolioWeeklyPositionResponse::totalGain, true));
+        var dividendsByAsset = new ArrayList<>(assetValues(end.positions(), PortfolioWeeklyPositionResponse::dividends, false));
+        if (end.pocketYield() != null && end.pocketYield().signum() != 0) {
+            var pocket = new PortfolioReportAssetValue("BOLSILLOS", "Bolsillos y CDTs", end.pocketYield());
+            gainsByAsset.add(pocket);
+            dividendsByAsset.add(pocket);
+            gainsByAsset.sort(Comparator.comparing(PortfolioReportAssetValue::amount).reversed());
+            dividendsByAsset.sort(Comparator.comparing(PortfolioReportAssetValue::amount).reversed());
+        }
         var assetAllocation = assetAllocation(end.positions(), icons);
         var sectorAllocation = sectorAllocation(end.positions());
         var provisionalPrices = (int) end.positions().stream()

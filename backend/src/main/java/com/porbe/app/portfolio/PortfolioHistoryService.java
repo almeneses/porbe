@@ -15,6 +15,9 @@ import com.porbe.app.market.MarketInstrumentRepository;
 import com.porbe.app.market.MarketPriceDaily;
 import com.porbe.app.market.MarketPriceDailyRepository;
 import com.porbe.app.operation.PortfolioOperationRepository;
+import com.porbe.app.pocket.PortfolioPocket;
+import com.porbe.app.pocket.PortfolioPocketAccrual;
+import com.porbe.app.pocket.PortfolioPocketRepository;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
@@ -47,6 +50,7 @@ public class PortfolioHistoryService {
     private final PortfolioOperationRepository operationRepository;
     private final MarketInstrumentRepository instrumentRepository;
     private final MarketPriceDailyRepository priceRepository;
+    private final PortfolioPocketRepository pocketRepository;
     private final Clock clock;
 
     public PortfolioHistoryService(
@@ -54,11 +58,13 @@ public class PortfolioHistoryService {
             PortfolioOperationRepository operationRepository,
             MarketInstrumentRepository instrumentRepository,
             MarketPriceDailyRepository priceRepository,
+            PortfolioPocketRepository pocketRepository,
             Clock clock) {
         this.portfolioService = portfolioService;
         this.operationRepository = operationRepository;
         this.instrumentRepository = instrumentRepository;
         this.priceRepository = priceRepository;
+        this.pocketRepository = pocketRepository;
         this.clock = clock;
     }
 
@@ -76,6 +82,7 @@ public class PortfolioHistoryService {
 
         var portfolio = portfolioService.getPortfolio(portfolioId);
         var operations = operationRepository.findAllByPortfolioOrderByDateAscIdAsc(portfolio);
+        var pockets = pocketRepository.findAllByPortfolioOrderByStartDateAscIdAsc(portfolio);
         var lastCompletedWeek = LocalDate.ofInstant(clock.instant(), BUSINESS_ZONE)
                 .with(TemporalAdjusters.previousOrSame(DayOfWeek.FRIDAY));
 
@@ -115,7 +122,7 @@ public class PortfolioHistoryService {
                 if (PortfolioValuationCalculator.isContribution(operation)) {
                     // ponytail: sin horas intradía, cada flujo usa el último cierre de su fecha.
                     // Con horas y cotizaciones intradía se puede valorar el instante exacto del flujo.
-                    var beforeFlow = performanceValue(snapshot(operation.getDate(), calculator, prices, null));
+                    var beforeFlow = performanceValue(snapshot(operation.getDate(), calculator, prices, pockets, baseCurrency, null));
                     weeklyGrowth = compoundGrowth(weeklyGrowth, growthFactor(segmentStart, beforeFlow));
                     var contributionsBefore = calculator.netContributions();
                     calculator.apply(operation);
@@ -127,7 +134,7 @@ public class PortfolioHistoryService {
                 }
             }
 
-            var snapshot = snapshot(week, calculator, prices, previousPortfolioValue);
+            var snapshot = snapshot(week, calculator, prices, pockets, baseCurrency, previousPortfolioValue);
             var netContributions = calculator.netContributions();
             var externalCashFlow = netContributions.subtract(previousNetContributions);
             previousPerformanceValue = performanceValue(snapshot);
@@ -166,7 +173,7 @@ public class PortfolioHistoryService {
                 var yearStart = LocalDate.of(end.getYear(), 1, 1);
                 var opening = new PortfolioValuationCalculator(baseCurrency, instruments, date -> latestPrice(prices.get("COP=X"), date));
                 operations.stream().filter(operation -> operation.getDate().isBefore(yearStart)).forEach(opening::apply);
-                var initialValue = performanceValue(snapshot(yearStart.minusDays(1), opening, prices, null));
+                var initialValue = performanceValue(snapshot(yearStart.minusDays(1), opening, prices, pockets, baseCurrency, null));
                 var yearFlows = flows.stream().filter(flow -> !flow.date().isBefore(yearStart)).toList();
                 var start = firstContribution.isBefore(yearStart) ? yearStart.minusDays(1) : firstContribution;
                 if (initialValue != null && initialValue.signum() == 0 && !yearFlows.isEmpty()) {
@@ -195,7 +202,11 @@ public class PortfolioHistoryService {
             LocalDate week,
             PortfolioValuationCalculator calculator,
             Map<String, NavigableMap<LocalDate, MarketPriceDaily>> prices,
+            List<PortfolioPocket> pockets,
+            String baseCurrency,
             BigDecimal previousPortfolioValue) {
+        var pocketAccrual = PortfolioPocketAccrual.accrue(
+                pockets, week, date -> latestPrice(prices.get("COP=X"), date), baseCurrency);
         var positions = calculator.positions(ticker -> latestPrice(prices.get(ticker), week)).stream()
                 .map(PortfolioWeeklyPositionResponse::from)
                 .sorted(Comparator.comparing(PortfolioWeeklyPositionResponse::ticker))
@@ -205,7 +216,8 @@ public class PortfolioHistoryService {
                 .toList();
         var marketValue = sumAmounts(eligible, PortfolioWeeklyPositionResponse::marketValue);
         var investedCapital = sumAmounts(eligible, PortfolioWeeklyPositionResponse::costBasis);
-        var dividends = sumAmounts(eligible, PortfolioWeeklyPositionResponse::dividends);
+        var dividends = sumAmounts(eligible, PortfolioWeeklyPositionResponse::dividends)
+                .add(pocketAccrual.totalYield());
         var realizedGain = calculator.realizedGain();
         var totalPurchases = calculator.totalPurchases();
         var unrealizedGain = eligible.stream()
@@ -213,8 +225,8 @@ public class PortfolioHistoryService {
                 .map(position -> position.marketValue().subtract(position.costBasis()))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         var totalGain = realizedGain.add(unrealizedGain).add(dividends);
-        var cashBalance = calculator.cashBalance();
-        var portfolioValue = marketValue.add(cashBalance);
+        var cashBalance = calculator.cashBalance().add(pocketAccrual.cashValue());
+        var portfolioValue = marketValue.add(cashBalance).add(pocketAccrual.assetValue());
         var nominalVariation = previousPortfolioValue == null
                 ? null
                 : portfolioValue.subtract(previousPortfolioValue);
@@ -249,11 +261,12 @@ public class PortfolioHistoryService {
                 null,
                 nominalVariation == null ? null : roundMoney(nominalVariation),
                 percentageVariation,
-                unpriced == 0 && foreign == 0 && inconsistent == 0,
+                unpriced == 0 && foreign == 0 && inconsistent == 0 && pocketAccrual.complete(),
                 unpriced,
                 foreign,
                 inconsistent,
-                positions);
+                positions,
+                pocketAccrual.totalYield());
     }
 
     /**

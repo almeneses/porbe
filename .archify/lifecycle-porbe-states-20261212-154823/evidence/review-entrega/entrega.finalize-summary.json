@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "lifecycle",
+  "quality": "showcase",
+  "specification": {
+    "path": "/home/alejo/projects/porbe/.archify/lifecycle-porbe-states-20261212-154823/candidates/entrega.json",
+    "sha256": "1ede1a83500ec70382a975ca53264538e4779977f3e78a68722a4cb6dd09a7f6",
+    "bytes": 3191
+  },
+  "artifact": {
+    "path": "/home/alejo/projects/porbe/docs/diagrams/entrega.html",
+    "sha256": "7c5dd306d0a97e81e79672896fe448870255c42cc99130a4012f250c73e68ef2",
+    "bytes": 933811
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
+  },
+  "diagnostics": [],
+  "diagnosticSummary": {
+    "total": 0,
+    "shown": 0,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "/home/alejo/projects/porbe/.archify/lifecycle-porbe-states-20261212-154823/review-entrega/entrega.finalize.json",
+    "summaryReceipt": "/home/alejo/projects/porbe/.archify/lifecycle-porbe-states-20261212-154823/review-entrega/entrega.finalize-summary.json",
+    "browserCheckReceipt": "/home/alejo/projects/porbe/.archify/lifecycle-porbe-states-20261212-154823/review-entrega/entrega.browser-check.json"
+  },
+  "repositoryReferences": {
+    "status": "verified",
+    "revision": "69ebcce94a5480d19ba7a9a3ac38c036551e3f68",
+    "count": 4
+  },
+  "update": {
+    "status": "current",
+    "installedVersion": "3.3.5",
+    "availableVersion": "3.3.5",
+    "releaseNotes": null,
+    "checkedAt": "2026-12-12T21:09:17.925Z",
+    "source": "network",
+    "noticeRequired": false,
+    "noticeText": null
+  },
+  "visualReview": "not-requested",
+  "durationMs": 3718,
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  }
+}

@@ -1,4 +1,4 @@
-import { ChartNoAxesCombined, Clock3, FileImage, FileSpreadsheet, History, LayoutDashboard, LogOut, Settings } from 'lucide-react'
+import { ChartNoAxesCombined, Clock3, FileImage, FileSpreadsheet, History, LayoutDashboard, LogOut, PiggyBank, Settings } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { NavLink, Outlet } from 'react-router-dom'
@@ -12,13 +12,16 @@ const navigation = [
   { to: '/resumen', label: 'nav.summary', icon: LayoutDashboard },
   { to: '/historico', label: 'nav.history', icon: History },
   { to: '/operaciones', label: 'nav.operations', icon: Clock3 },
+  { to: '/bolsillos', label: 'nav.pockets', icon: PiggyBank },
   { to: '/importar', label: 'nav.import', icon: FileSpreadsheet },
   { to: '/mercado', label: 'nav.market', icon: ChartNoAxesCombined },
   { to: '/informes', label: 'nav.reports', icon: FileImage },
   { to: '/configuracion', label: 'nav.settings', icon: Settings },
 ]
 
-const mobileNavigation = [navigation[0], navigation[1], navigation[5], navigation[2]]
+const mobileNavigation = ['/resumen', '/historico', '/informes', '/operaciones']
+  .map((to) => navigation.find((item) => item.to === to))
+  .filter((item): item is (typeof navigation)[number] => item != null)
 
 /** Distribuye el menú lateral, la navegación móvil y el contenido autenticado. */
 export function AppShell() {

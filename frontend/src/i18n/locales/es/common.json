@@ -24,7 +24,8 @@
     "market": "Mercado",
     "reports": "Informes",
     "settings": "Configuración",
-    "logout": "Cerrar sesión"
+    "logout": "Cerrar sesión",
+    "pockets": "Bolsillos"
   },
   "portfolio": {
     "active": "Portafolio activo",
@@ -617,5 +618,70 @@
     "importar": "Importar portafolio",
     "configuracion": "Configuración",
     "body": "Esta sección ya hace parte de la navegación y será habilitada en el siguiente incremento correspondiente."
+  },
+  "pockets": {
+    "eyebrow": "Ahorro",
+    "title": "Bolsillos y CDTs",
+    "subtitle": "Registra el principal, la tasa EA y el plazo. El rendimiento se calcula cada día y entra en la valoración y en el informe semanal.",
+    "add": "Nuevo bolsillo",
+    "loading": "Cargando bolsillos…",
+    "loadError": "No fue posible cargar los bolsillos.",
+    "actionError": "No fue posible completar la acción.",
+    "totalBalance": "Saldo en bolsillos",
+    "totalYield": "Rendimiento acumulado: {{amount}}",
+    "missingFx": "Falta la tasa USD/COP para valorar un bolsillo en USD.",
+    "emptyTitle": "Aún no tienes bolsillos",
+    "emptyBody": "Registra los dólares o pesos que están fuera de inversión y su tasa efectiva anual.",
+    "until": "Vence {{date}}",
+    "daily": "≈ {{amount}} al día",
+    "edit": "Editar",
+    "close": "Cerrar",
+    "delete": "Eliminar",
+    "cancel": "Cancelar",
+    "types": {
+      "BOLSILLO": "Bolsillo",
+      "CDT": "CDT"
+    },
+    "status": {
+      "ACTIVE": "Activo",
+      "MATURED": "Vencido",
+      "CLOSED": "Cerrado"
+    },
+    "table": {
+      "name": "Bolsillo",
+      "principal": "Principal",
+      "rate": "Tasa y plazo",
+      "dates": "Fechas",
+      "status": "Estado",
+      "yield": "Rendimiento",
+      "balance": "Saldo"
+    },
+    "confirmCloseTitle": "Cerrar bolsillo",
+    "confirmCloseBody": "El bolsillo «{{name}}» dejará de devengar desde hoy. ¿Continuar?",
+    "confirmDeleteTitle": "Eliminar bolsillo",
+    "confirmDeleteBody": "Se borrará el historial de «{{name}}». ¿Continuar?",
+    "form": {
+      "createEyebrow": "Nuevo ahorro",
+      "editEyebrow": "Editar ahorro",
+      "createTitle": "Registrar bolsillo",
+      "editTitle": "Editar bolsillo",
+      "subtitle": "El principal sigue siendo efectivo del portafolio; solo el rendimiento suma al valor.",
+      "name": "Nombre",
+      "namePlaceholder": "Bolsillo de viaje",
+      "type": "Tipo",
+      "currency": "Moneda",
+      "principal": "Principal",
+      "rate": "Tasa EA (%)",
+      "term": "Plazo (días)",
+      "startDate": "Fecha de inicio",
+      "hint": "El rendimiento se capitaliza con la tasa efectiva anual. Al cerrar, el rendimiento acumulado pasa al efectivo.",
+      "create": "Registrar",
+      "saveChanges": "Guardar cambios",
+      "close": "Cerrar",
+      "saveError": "No fue posible guardar el bolsillo.",
+      "numberError": "Revisa el monto, la tasa y el plazo."
+    },
+    "days_one": "{{count}} día",
+    "days_other": "{{count}} días"
   }
 }

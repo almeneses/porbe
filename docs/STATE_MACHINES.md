@@ -14,7 +14,7 @@ Convenciones:
 Cada máquina tiene su diagrama generado con Archify: una imagen fija para lectura rápida y una versión interactiva con tema claro/oscuro, zoom y exportación. Las fuentes citadas en cada diagrama apuntan al código de este repositorio en el commit `69ebcce`.
 
 - [Informe](diagrams/informe.html) · [Entrega](diagrams/entrega.html) · [Programación semanal](diagrams/programacion.html) · [Precio y cierre](diagrams/precio.html)
-- [Indicación de IA](diagrams/ia.html) · [Importación](diagrams/importacion.html) · [Operación](diagrams/operacion.html) · [WhatsApp Web](diagrams/whatsapp.html)
+- [Indicación de IA](diagrams/ia.html) · [Importación](diagrams/importacion.html) · [Operación](diagrams/operacion.html) · [WhatsApp Web](diagrams/whatsapp.html) · [Bolsillos](diagrams/bolsillos.html)
 
 ---
 
@@ -353,7 +353,59 @@ Estos no son errores por sí mismos; son supuestos que conviene tener escritos p
 
 Prioridad aplicada: primero integridad del dato financiero (1, 4, 5), luego efectos externos duplicados (3), luego estados mentirosos (2). Los dos últimos defectos (6 y 7) quedaron corregidos en el mismo ciclo.
 
-## 12. Pruebas añadidas
+## 12. Bolsillos y CDTs
+
+**Dónde**: tabla `portfolio_pocket`, entidad `PortfolioPocket`, servicio `PortfolioPocketService`, página `Bolsillos` de la interfaz.
+
+![Ciclo de vida de un bolsillo o CDT](diagrams/bolsillos.png)
+
+*[Abrir el diagrama interactivo](diagrams/bolsillos.html).*
+
+```
+                   fecha >= inicio + plazo
+   (nuevo) ──► ACTIVO ─────────────────────► VENCIDO
+                 │                              │
+                 │        cerrar                │ cerrar
+                 └──────────────► CERRADO ◄─────┘
+                                    │
+                              terminal: no devenga
+```
+
+El estado no se guarda: se deriva de `start_date`, `term_days` y `closed_at`. Solo el cierre es una decisión persistida, de modo que un reinicio o un reloj que avanza no puede dejar el estado a medias.
+
+### Transiciones
+
+- **Crear → `ACTIVE`**: la fecha de inicio no puede estar en el futuro.
+- **`ACTIVE` → `MATURED`**: automático al cumplirse `start_date + term_days`; el rendimiento se congela en el plazo.
+- **`ACTIVE` o `MATURED` → `CLOSED`**: cierre explícito; a partir de ese día deja de devengar.
+- **`CLOSED`**: terminal. No se edita, no se reabre. Se puede eliminar; un bolsillo con rendimiento debe cerrarse antes.
+
+### Invariantes
+
+1. **I-B1** — principal mayor que cero; tasa EA entre 0 y 1000 %; plazo entre 1 y 3650 días; inicio no futuro.
+2. **I-B2** — rendimiento = `principal × ((1 + EA)^(días/365) − 1)`, con días recortados por el plazo y por el cierre.
+3. **I-B3** — el principal **sigue siendo efectivo del portafolio**; solo el rendimiento se suma al valor y a los ingresos. Así los dólares comprados en junio no se cuentan dos veces.
+4. **I-B4** — al cerrar, el rendimiento acumulado pasa de activo a efectivo; el valor total no cambia ese día.
+5. **I-B5** — un bolsillo en USD se convierte con la tasa USD/COP de la semana. Si falta, la valoración queda incompleta en vez de inventar un precio.
+6. **I-B6** — `closed_at` no puede ser anterior al inicio y no se puede volver a escribir.
+7. **I-B7** — la suma de principales de un mismo bolsillo y moneda no puede superar el efectivo disponible; se valida contra el resumen actual.
+
+### Integración con la valoración y el informe
+
+- El histórico semanal suma el rendimiento devengado a `dividends`, a `portfolioValue` (como activo mientras está abierto o como efectivo si ya se cerró) y lo expone en `pocketYield`.
+- El informe usa ese valor para el rendimiento del periodo, la ganancia y el TWR. En la sección de dividendos aparece una entrada sintética **Bolsillos y CDTs** para que el detalle cuadre con el total.
+- El resumen actual expone `pocketYield` y lo incluye en `dividends` y `portfolioValue`.
+- Supuesto de la versión 1: un bolsillo tiene un único principal. Un aporte adicional se registra cerrando y creando otro, o editando el principal (lo que recalcula todo el histórico). No hay depósitos parciales con fecha propia.
+
+### Pruebas
+
+- `PortfolioPocketTest`: capitalización EA, tope del plazo, cierre, conversión USD y tasa faltante.
+- `PortfolioPocketIntegrationTest`: crear, listar, cerrar y eliminar; fechas, tasas inválidas y principal mayor que el efectivo.
+- `PocketPortfolioIntegrationTest`: el rendimiento entra en el histórico semanal y en el resumen actual.
+
+---
+
+## 13. Pruebas añadidas
 
 - `MarketPriceFinalizationTest`: definitivo no se degrada; provisional sí se confirma.
 - `InFlightStateRecoveryTest`: reconciliación de informes, entregas y las dos programaciones.
@@ -363,7 +415,7 @@ Prioridad aplicada: primero integridad del dato financiero (1, 4, 5), luego efec
 
 Ejecución local: `mvn test`. La prueba `PortfolioReportIntegrationTest#generatesAndDownloadsBothReportFormats` necesita Chromium/Playwright; en el contenedor de Maven sin esas librerías falla por entorno, no por lógica.
 
-## 13. Diagramas
+## 14. Diagramas
 
 Los ocho diagramas se generaron con Archify (`lifecycle`) a partir de las transiciones de este documento. Los PNG son exportaciones del visor para lectura en línea; los HTML son la versión interactiva, con tema claro/oscuro, zoom y fuentes enlazadas al código del commit `69ebcce`.
 
@@ -375,4 +427,5 @@ Los ocho diagramas se generaron con Archify (`lifecycle`) a partir de las transi
 - `docs/diagrams/importacion.html` — lote de importación
 - `docs/diagrams/operacion.html` — operación del libro
 - `docs/diagrams/whatsapp.html` — sesión de WhatsApp Web
+- `docs/diagrams/bolsillos.html` — ciclo de vida de un bolsillo o CDT
 

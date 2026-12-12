@@ -19,6 +19,7 @@ import com.porbe.app.operation.PortfolioOperation;
 import com.porbe.app.operation.PortfolioOperationRepository;
 import com.porbe.app.portfolio.Portfolio;
 import com.porbe.app.portfolio.PortfolioHistoryService;
+import com.porbe.app.pocket.PortfolioPocketRepository;
 import com.porbe.app.portfolio.PortfolioService;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -88,7 +89,7 @@ class PortfolioReportWeeklyReturnTest {
         when(operationRepository.findAllByPortfolioOrderByDateAscIdAsc(portfolio)).thenReturn(operations);
         when(instrumentRepository.findByTickerIn(any())).thenReturn(instruments);
         history = new PortfolioHistoryService(
-                portfolioService, operationRepository, instrumentRepository, priceRepository, CLOCK);
+                portfolioService, operationRepository, instrumentRepository, priceRepository, org.mockito.Mockito.mock(PortfolioPocketRepository.class), CLOCK);
 
         assertThat(report("2026-01-05", "2026-01-09").gainsByAsset())
                 .extracting(PortfolioReportAssetValue::ticker)
@@ -404,7 +405,7 @@ class PortfolioReportWeeklyReturnTest {
                             .sorted(Comparator.comparing(MarketPriceDaily::getPriceDate)).toList();
                 });
         history = new PortfolioHistoryService(
-                portfolioService, operationRepository, instrumentRepository, priceRepository, CLOCK);
+                portfolioService, operationRepository, instrumentRepository, priceRepository, org.mockito.Mockito.mock(PortfolioPocketRepository.class), CLOCK);
         return history;
     }
 

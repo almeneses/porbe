@@ -93,17 +93,10 @@
       "label": "alguno falla"
     },
     {
-      "from": "enviado",
-      "to": "pendiente",
-      "label": "reenvío manual",
-      "variant": "dashed",
-      "note": "puede duplicar el mensaje"
-    },
-    {
       "from": "fallido",
       "to": "pendiente",
-      "label": "reintento",
-      "note": "hoy reenvía también a quien ya lo recibió"
+      "label": "reintento de los que faltan",
+      "note": "solo teléfonos sin SENT"
     }
   ],
   "cards": [
@@ -117,12 +110,12 @@
       ]
     },
     {
-      "dot": "rose",
-      "title": "Límite conocido · issue #29",
+      "dot": "cyan",
+      "title": "Libro por destinatario · issue #29",
       "items": [
-        "El estado es por informe, no por destinatario",
-        "Un fallo parcial queda como FAILED con el conteo",
-        "El reintento reenvía a todos y puede duplicar"
+        "Una fila por informe y teléfono",
+        "SENT es terminal: no se repite en un reintento",
+        "PENDING vence a los 5 minutos y se puede reclamar"
       ]
     },
     {

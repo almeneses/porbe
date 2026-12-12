@@ -892,3 +892,43 @@ svg { stroke-width: 1.8; }
   resize: vertical;
 }
 .ai-guidance-form p { color: var(--text-soft); }
+
+/* Bolsillos y CDTs */
+.pocket-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 12%, var(--surface-soft));
+  flex: 0 0 auto;
+}
+.pocket-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.pocket-status--active {
+  color: var(--positive, #16794a);
+  background: color-mix(in srgb, var(--positive, #16794a) 12%, transparent);
+}
+.pocket-status--matured {
+  color: #9a6500;
+  background: rgba(214, 158, 46, .14);
+}
+.pocket-status--closed {
+  color: var(--text-soft);
+  background: var(--surface-soft);
+}
+.block-note {
+  display: block;
+  margin-top: 3px;
+  color: var(--text-soft);
+  font-size: 9px;
+}
