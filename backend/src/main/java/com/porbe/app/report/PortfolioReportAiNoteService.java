@@ -108,10 +108,10 @@ public class PortfolioReportAiNoteService {
             @Value("${app.reports.ai.codex-command:}") String command,
             @Value("${app.reports.ai.sandbox:read-only}") String sandbox,
             @Value("${app.reports.ai.timeout-seconds:120}") int timeoutSeconds,
-            @Value("${app.reports.ai.provider:codex}") String provider,
-            @Value("${app.reports.ai.deepseek-api-key:***") String deepseekApiKey,
-            @Value("${app.reports.ai.deepseek-base-url:https://api.deepseek.com}") String deepseekBaseUrl,
-            @Value("${app.reports.ai.deepseek-model:deepseek-flash}") String deepseekModel) {
+            @Value("${AI_PROVIDER:codex}") String provider,
+            @Value("${DEEPSEEK_API_KEY:}") String deepseekApiKey,
+            @Value("${DEEPSEEK_BASE_URL:https://api.deepseek.com}") String deepseekBaseUrl,
+            @Value("${DEEPSEEK_MODEL:deepseek-flash}") String deepseekModel) {
         this.objectMapper = objectMapper;
         this.command = command.trim();
         this.sandbox = sandbox;
@@ -124,7 +124,7 @@ public class PortfolioReportAiNoteService {
         LoggerFactory.getLogger(getClass()).info(
                 "Integración de comentarios de informes: {}.",
                 isDeepSeek()
-                        ? (this.deepseekApiKey.isBlank() ? "DeepSeek sin API key" : "DeepSeek " + this.deepseekModel)
+                        ? (this.deepseekApiKey.isBlank() ? "DeepSeek sin API key" : "DeepSeek " + this.deepseekModel + " (API key presente)")
                         : (this.command.isBlank() ? "Codex no disponible" : "Codex disponible"));
     }
 
