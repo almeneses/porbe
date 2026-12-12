@@ -310,7 +310,8 @@ public class PortfolioReportAiNoteService {
         }
         var actions = generated.actions() == null
                 ? List.<String>of()
-                : generated.actions().stream().filter(action -> action != null && !action.isBlank()).limit(2).toList();
+                : generated.actions().stream().filter(action -> action != null && !action.isBlank()).limit(2)
+                        .map(this::htmlBold).toList();
         var sources = generated.sources() == null
                 ? List.<PortfolioReportTemplateModel.Source>of()
                 : generated.sources().stream().filter(source -> source != null).toList();
