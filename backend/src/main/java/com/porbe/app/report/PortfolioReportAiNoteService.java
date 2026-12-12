@@ -253,7 +253,7 @@ public class PortfolioReportAiNoteService {
                             Map.of("role", "user", "content", prompt(data, guidance, positions, lastPurchases))),
                     "response_format", Map.of("type", "json_object"),
                     "temperature", 0.6,
-                    "max_tokens", 1600);
+                    "max_tokens", 8192);
             var endpoint = deepseekBaseUrl.replaceAll("/+$", "") + "/chat/completions";
             var request = HttpRequest.newBuilder(URI.create(endpoint))
                     .header("Authorization", "Bearer " + deepseekApiKey)
