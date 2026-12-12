@@ -34,6 +34,7 @@ import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.WorkbookFactory;
 import org.apache.poi.ss.util.NumberToTextConverter;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -100,12 +101,18 @@ public class PortfolioImportService {
                     PortfolioImportResult.rejected(parsed.totalRows(), parsed.errors()));
         }
 
-        var batch = importBatchRepository.save(new ImportBatch(
-                portfolio,
-                safeFilename(file.getOriginalFilename()),
-                fileHash,
-                parsed.operations().size(),
-                username));
+        ImportBatch batch;
+        try {
+            batch = importBatchRepository.saveAndFlush(new ImportBatch(
+                    portfolio,
+                    safeFilename(file.getOriginalFilename()),
+                    fileHash,
+                    parsed.operations().size(),
+                    username));
+        } catch (DataIntegrityViolationException exception) {
+            // Otra petición con el mismo archivo ganó la carrera del índice único.
+            throw new DuplicateImportException();
+        }
 
         var operations = parsed.operations().stream()
                 .map(item -> {
