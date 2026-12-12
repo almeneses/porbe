@@ -16,12 +16,20 @@ public final class PortfolioPocketAccrual {
     }
 
     /**
-     * @param assetValue rendimiento aún dentro del bolsillo (activo o vencido)
-     * @param cashValue rendimiento ya cerrado y convertido en efectivo
-     * @param totalYield suma de ambos; es el ingreso acumulado para el informe
+     * @param assetValue rendimiento aún dentro de un bolsillo abierto, en moneda base
+     * @param copCash rendimiento ya cerrado que quedó en efectivo COP
+     * @param usdCash rendimiento ya cerrado que quedó en efectivo USD
+     * @param cashValue valor en moneda base del efectivo liquidado
+     * @param totalYield assetValue + cashValue; es el ingreso acumulado para el informe
      * @param complete false si falta la tasa USD/COP de alguna conversión
      */
-    public record Accrual(BigDecimal assetValue, BigDecimal cashValue, BigDecimal totalYield, boolean complete) {
+    public record Accrual(
+            BigDecimal assetValue,
+            BigDecimal copCash,
+            BigDecimal usdCash,
+            BigDecimal cashValue,
+            BigDecimal totalYield,
+            boolean complete) {
     }
 
     public static Accrual accrue(
@@ -30,46 +38,58 @@ public final class PortfolioPocketAccrual {
             Function<LocalDate, MarketPriceDaily> fxAtDate,
             String baseCurrency) {
         var asset = BigDecimal.ZERO;
-        var cash = BigDecimal.ZERO;
+        var copCash = BigDecimal.ZERO;
+        var usdCash = BigDecimal.ZERO;
+        var cashValue = BigDecimal.ZERO;
         var complete = true;
+        MarketPriceDaily fx = null;
+        var fxLoaded = false;
+
         for (var pocket : pockets) {
             if (date.isBefore(pocket.getStartDate())) {
                 continue;
             }
             if (pocket.isClosed() && !date.isBefore(pocket.closedDate())) {
-                var converted = convert(pocket.yieldAt(pocket.closedDate()),
-                        pocket, pocket.closedDate(), fxAtDate, baseCurrency);
-                if (converted == null) {
-                    complete = false;
+                var yield = pocket.yieldAt(pocket.closedDate());
+                if (pocket.getCurrency().equalsIgnoreCase(baseCurrency)) {
+                    copCash = copCash.add(yield);
+                    cashValue = cashValue.add(yield);
                 } else {
-                    cash = cash.add(converted);
+                    usdCash = usdCash.add(yield);
+                    if (!fxLoaded) {
+                        fx = fxAtDate.apply(date);
+                        fxLoaded = true;
+                    }
+                    if (fx == null) {
+                        complete = false;
+                    } else {
+                        cashValue = cashValue.add(yield.multiply(fx.getClose()));
+                    }
                 }
                 continue;
             }
-            var converted = convert(pocket.yieldAt(date), pocket, date, fxAtDate, baseCurrency);
-            if (converted == null) {
-                complete = false;
+            var yield = pocket.yieldAt(date);
+            if (pocket.getCurrency().equalsIgnoreCase(baseCurrency)) {
+                asset = asset.add(yield);
             } else {
-                asset = asset.add(converted);
+                if (!fxLoaded) {
+                    fx = fxAtDate.apply(date);
+                    fxLoaded = true;
+                }
+                if (fx == null) {
+                    complete = false;
+                } else {
+                    asset = asset.add(yield.multiply(fx.getClose()));
+                }
             }
         }
-        return new Accrual(round(asset), round(cash), round(asset.add(cash)), complete);
-    }
-
-    private static BigDecimal convert(
-            BigDecimal amount,
-            PortfolioPocket pocket,
-            LocalDate date,
-            Function<LocalDate, MarketPriceDaily> fxAtDate,
-            String baseCurrency) {
-        if (amount.signum() == 0) {
-            return BigDecimal.ZERO;
-        }
-        if (pocket.getCurrency().equalsIgnoreCase(baseCurrency)) {
-            return amount;
-        }
-        var fx = fxAtDate.apply(date);
-        return fx == null ? null : amount.multiply(fx.getClose());
+        return new Accrual(
+                round(asset),
+                round(copCash),
+                usdCash,
+                round(cashValue),
+                round(asset.add(cashValue)),
+                complete);
     }
 
     private static BigDecimal round(BigDecimal value) {

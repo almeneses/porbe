@@ -54,7 +54,11 @@ class PortfolioPocketIntegrationTest {
                 ImportSourceType.MANUAL));
         operationRepository.save(new PortfolioOperation(
                 portfolio, batch, LocalDate.now().minusDays(100), OperationType.DEPOSITO,
-                null, null, null, null, BigDecimal.ZERO, new BigDecimal("5000000"), null));
+                null, null, null, null, BigDecimal.ZERO, new BigDecimal("10000000"), null));
+        operationRepository.save(new PortfolioOperation(
+                portfolio, batch, LocalDate.now().minusDays(140), OperationType.COMPRA_USD,
+                null, null, new BigDecimal("1500"), new BigDecimal("4000"), BigDecimal.ZERO,
+                new BigDecimal("6000000"), null));
     }
 
     @AfterEach
@@ -144,17 +148,51 @@ class PortfolioPocketIntegrationTest {
                 .andExpect(status().isBadRequest());
     }
 
+    @Test
+    void reopensAUsdPocketWithItsYieldAfterClosing() throws Exception {
+        var first = createPocket("Bolsillo de junio", "USD", "873.10", "4", LocalDate.now().minusDays(130), 130);
+        mockMvc.perform(post("/api/pockets/" + first + "/close?portfolioId=" + portfolioId)
+                        .with(user("admin").roles("ADMIN"))
+                        .with(csrf().asHeader()))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/pockets?portfolioId=" + portfolioId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(pocketJson("Bolsillo renovado", "USD", "1505", "4", LocalDate.now(), 130))
+                        .with(user("admin").roles("ADMIN"))
+                        .with(csrf().asHeader()))
+                .andExpect(status().isCreated());
+    }
+
+    private Long createPocket(
+            String name, String currency, String principal, String rate, LocalDate start, int termDays) throws Exception {
+        var response = mockMvc.perform(post("/api/pockets?portfolioId=" + portfolioId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(pocketJson(name, currency, principal, rate, start, termDays))
+                        .with(user("admin").roles("ADMIN"))
+                        .with(csrf().asHeader()))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        return tools.jackson.databind.json.JsonMapper.builder().build()
+                .readTree(response).get("id").asLong();
+    }
+
     private String pocket(LocalDate start, String principal, String rate, int termDays) {
+        return pocketJson("Bolsillo de viaje", "COP", principal, rate, start, termDays);
+    }
+
+    private String pocketJson(
+            String name, String currency, String principal, String rate, LocalDate start, int termDays) {
         return """
                 {
-                  "name": "Bolsillo de viaje",
+                  "name": "%s",
                   "type": "BOLSILLO",
-                  "currency": "COP",
+                  "currency": "%s",
                   "principal": %s,
                   "annualRate": %s,
                   "startDate": "%s",
                   "termDays": %d
                 }
-                """.formatted(principal, rate, start, termDays);
+                """.formatted(name, currency, principal, rate, start, termDays);
     }
 }

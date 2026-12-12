@@ -76,6 +76,26 @@ class PortfolioPocketTest {
     }
 
     @Test
+    void aClosedUsdPocketRemainsInUsdCash() {
+        var pocket = pocket("USD", "1000", "10", 365);
+        pocket.close(OffsetDateTime.of(2026, 7, 2, 12, 0, 0, 0, ZoneOffset.UTC));
+        var fx = new MarketPriceDaily(new MarketInstrument("COP=X"),
+                new DailyMarketBar(LocalDate.of(2027, 1, 1), null, null, null,
+                        new BigDecimal("4000"), null, null, true),
+                "TEST", OffsetDateTime.now(ZoneOffset.UTC));
+
+        var accrual = PortfolioPocketAccrual.accrue(
+                List.of(pocket), LocalDate.of(2027, 1, 1), date -> fx, "COP");
+
+        var expectedUsd = pocket.yieldAt(LocalDate.of(2026, 7, 2));
+        assertThat(accrual.assetValue()).isZero();
+        assertThat(accrual.usdCash()).isEqualByComparingTo(expectedUsd);
+        assertThat(accrual.cashValue()).isEqualByComparingTo(
+                expectedUsd.multiply(new BigDecimal("4000")).setScale(2, java.math.RoundingMode.HALF_UP));
+        assertThat(accrual.totalYield()).isEqualByComparingTo(accrual.cashValue());
+    }
+
+    @Test
     void aClosedPocketMovesItsYieldToCash() {
         var pocket = pocket("COP", "1000000", "10", 365);
         pocket.close(OffsetDateTime.of(2026, 7, 2, 12, 0, 0, 0, ZoneOffset.UTC));

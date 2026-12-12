@@ -134,8 +134,10 @@ public class PortfolioPocketService {
                         .map(PortfolioPositionResponse::quantity)
                         .findFirst()
                         .orElse(BigDecimal.ZERO)
+                        .add(summary.pocketCashUsd() == null ? BigDecimal.ZERO : summary.pocketCashUsd())
                 : summary.cashBalance();
         var committed = repository.findAllByPortfolioOrderByStartDateAscIdAsc(portfolio).stream()
+                .filter(pocket -> !pocket.isClosed())
                 .filter(pocket -> !pocket.getId().equals(currentPocketId))
                 .filter(pocket -> pocket.getCurrency().equals(data.currency()))
                 .map(PortfolioPocket::getPrincipal)

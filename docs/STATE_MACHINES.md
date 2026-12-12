@@ -385,10 +385,10 @@ El estado no se guarda: se deriva de `start_date`, `term_days` y `closed_at`. So
 1. **I-B1** — principal mayor que cero; tasa EA entre 0 y 1000 %; plazo entre 1 y 3650 días; inicio no futuro.
 2. **I-B2** — rendimiento = `principal × ((1 + EA)^(días/365) − 1)`, con días recortados por el plazo y por el cierre.
 3. **I-B3** — el principal **sigue siendo efectivo del portafolio**; solo el rendimiento se suma al valor y a los ingresos. Así los dólares comprados en junio no se cuentan dos veces.
-4. **I-B4** — al cerrar, el rendimiento acumulado pasa de activo a efectivo; el valor total no cambia ese día.
+4. **I-B4** — al cerrar, el rendimiento acumulado pasa de activo a efectivo **en la moneda del bolsillo** (USD a efectivo USD, COP a efectivo COP); el valor total no cambia ese día.
 5. **I-B5** — un bolsillo en USD se convierte con la tasa USD/COP de la semana. Si falta, la valoración queda incompleta en vez de inventar un precio.
 6. **I-B6** — `closed_at` no puede ser anterior al inicio y no se puede volver a escribir.
-7. **I-B7** — la suma de principales de un mismo bolsillo y moneda no puede superar el efectivo disponible; se valida contra el resumen actual.
+7. **I-B7** — la suma de principales de los bolsillos **abiertos** de una misma moneda no puede superar el efectivo disponible (incluidos los rendimientos ya liquidados en esa moneda); se valida contra el resumen actual.
 
 ### Integración con la valoración y el informe
 
