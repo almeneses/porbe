@@ -74,8 +74,10 @@ public class PortfolioReportService {
             var artifacts = renderer.render(data, note);
             return toListItem(guidanceService.ready(report, artifacts, claim, note != null));
         } catch (RuntimeException exception) {
-            report.markFailed(exception.getMessage());
-            repository.save(report);
+            if (report.isGenerating()) {
+                report.markFailed(exception.getMessage());
+                repository.save(report);
+            }
             throw exception;
         } finally {
             guidanceService.release(portfolio.getId(), claim);
