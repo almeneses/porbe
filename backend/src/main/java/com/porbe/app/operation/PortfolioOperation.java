@@ -13,6 +13,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -66,6 +67,11 @@ public class PortfolioOperation {
 
     @Column(nullable = false, length = 3)
     private String currency = "COP";
+
+    /** Detecta dos ediciones simultáneas sobre la misma fila. */
+    @Version
+    @Column(nullable = false)
+    private long version;
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
