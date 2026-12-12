@@ -35,6 +35,7 @@ services:
       WHATSAPP_INTERNAL_TOKEN: ${WHATSAPP_INTERNAL_TOKEN:?WHATSAPP_INTERNAL_TOKEN es obligatorio}
       WHATSAPP_SESSION_PATH: /app/data/auth
       WHATSAPP_CLIENT_ID: porbe-prod
+      WHATSAPP_WEB_VERSION: ${WHATSAPP_WEB_VERSION:-2.3000.1055790926-alpha}
       PUPPETEER_EXECUTABLE_PATH: /usr/bin/chromium
     volumes:
       - porbe-whatsapp-data:/app/data

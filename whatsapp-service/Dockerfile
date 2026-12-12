@@ -15,7 +15,10 @@ COPY scripts ./scripts
 RUN npm ci --omit=dev && npm cache clean --force
 
 COPY src ./src
-RUN mkdir -p /app/data && chown -R node:node /app
+COPY vendor/wa-version ./vendor/wa-version
+RUN mkdir -p /app/data /app/.wwebjs_cache \
+    && cp vendor/wa-version/2.3000.1055790926-alpha.html /app/.wwebjs_cache/ \
+    && chown -R node:node /app
 
 USER node
 EXPOSE 3001

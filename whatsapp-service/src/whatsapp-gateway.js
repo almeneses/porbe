@@ -2,6 +2,7 @@
 
 const QRCode = require('qrcode')
 const { rm } = require('node:fs/promises')
+const { rmSync } = require('node:fs')
 const path = require('node:path')
 const { Client, LocalAuth, MessageMedia } = require('whatsapp-web.js')
 const { normalizePhoneNumber } = require('./phone')
@@ -15,11 +16,14 @@ class WhatsAppGateway {
     this.sending = 0
     this.generation = 0
     this.cachePath = path.resolve(options.cachePath ?? '.wwebjs_cache')
+    this.sessionPath = path.resolve(options.sessionPath ?? '/app/data/auth')
+    this.clientId = options.clientId ?? 'porbe'
     this.createClient = options.createClient ?? (() => new Client({
       authStrategy: new LocalAuth({
-        clientId: options.clientId ?? 'porbe',
-        dataPath: options.sessionPath ?? '/app/data/auth',
+        clientId: this.clientId,
+        dataPath: this.sessionPath,
       }),
+      webVersion: options.webVersion || undefined,
       webVersionCache: { type: 'local', path: this.cachePath },
       puppeteer: {
         headless: true,
@@ -61,9 +65,22 @@ class WhatsAppGateway {
     })
   }
 
+  /** Elimina los candados de Chromium que deja un contenedor anterior con otro hostname. */
+  clearStaleChromiumLocks() {
+    const profile = path.join(this.sessionPath, `session-${this.clientId}`)
+    for (const name of ['SingletonLock', 'SingletonCookie', 'SingletonSocket']) {
+      try {
+        rmSync(path.join(profile, name), { force: true })
+      } catch (error) {
+        console.warn(`No fue posible limpiar ${name}: ${error.message}`)
+      }
+    }
+  }
+
   async initialize() {
     this.initializing = true
     try {
+      this.clearStaleChromiumLocks()
       await this.client.initialize()
     } catch (error) {
       this.state = status('FAILED', false, null, `No fue posible iniciar WhatsApp Web: ${error.message}`)
