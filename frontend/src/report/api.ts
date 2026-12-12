@@ -47,7 +47,7 @@ export interface PortfolioReportAiModelOption {
   efforts: string[]
 }
 
-/** Configuración persistida del comentario generado con Codex. */
+/** Configuración persistida del comentario generado con IA. */
 export interface PortfolioReportAiSettings {
   enabled: boolean
   model: string
