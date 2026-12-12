@@ -37,7 +37,7 @@ public class MarketDataScheduleService {
     /** Marca la ejecución antes de consultar precios para impedir reclamos duplicados. */
     @Transactional
     public Optional<Long> claimIfDue() {
-        var schedule = schedule();
+        var schedule = scheduleForUpdate();
         var now = clock.instant();
         if (!schedule.isDue(now)) {
             return Optional.empty();
@@ -54,11 +54,21 @@ public class MarketDataScheduleService {
 
     private MarketDataSchedule schedule() {
         return repository.findByScheduleKey(MarketDataSchedule.PORTFOLIO_CLOSES)
-                .orElseGet(() -> repository.save(new MarketDataSchedule(
-                        DayOfWeek.SATURDAY,
-                        LocalTime.of(8, 0),
-                        DEFAULT_ZONE.getId(),
-                        "system")));
+                .orElseGet(this::newSchedule);
+    }
+
+    /** Bloquea la fila para que dos instancias no reclamen la misma ejecución. */
+    private MarketDataSchedule scheduleForUpdate() {
+        return repository.findByScheduleKeyForUpdate(MarketDataSchedule.PORTFOLIO_CLOSES)
+                .orElseGet(this::newSchedule);
+    }
+
+    private MarketDataSchedule newSchedule() {
+        return repository.save(new MarketDataSchedule(
+                DayOfWeek.SATURDAY,
+                LocalTime.of(8, 0),
+                DEFAULT_ZONE.getId(),
+                "system"));
     }
 
     private MarketDataScheduleResponse toResponse(MarketDataSchedule schedule) {
