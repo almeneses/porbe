@@ -13,6 +13,8 @@ spring:
 app:
   reports:
     schedule-initial-delay-ms: 3600000
+  market-data:
+    schedule-initial-delay-ms: 3600000
   security:
     admin:
       username: admin

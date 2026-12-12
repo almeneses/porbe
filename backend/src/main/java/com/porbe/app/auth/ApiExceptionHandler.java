@@ -10,6 +10,7 @@ import com.porbe.app.operation.OperationValidationResponse;
 import com.porbe.app.report.PortfolioReportNotFoundException;
 import com.porbe.app.report.WhatsAppDeliveryException;
 import com.porbe.app.portfolio.PortfolioNotFoundException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -94,6 +95,15 @@ public class ApiExceptionHandler {
     @ResponseStatus(HttpStatus.NOT_FOUND)
     ApiErrorResponse portfolioNotFound(PortfolioNotFoundException exception) {
         return new ApiErrorResponse("PORTAFOLIO_NO_ENCONTRADO", exception.getMessage());
+    }
+
+    /** Dos pestañas o personas editaron la misma operación: la segunda no pisa a la primera. */
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    ApiErrorResponse concurrentChange() {
+        return new ApiErrorResponse(
+                "CAMBIO_CONCURRENTE",
+                "Otra edición cambió este registro mientras lo modificabas. Recarga y vuelve a intentarlo.");
     }
 
     @ExceptionHandler(IllegalArgumentException.class)

@@ -20,6 +20,14 @@ import org.hibernate.annotations.UpdateTimestamp;
 @Table(name = "portfolio_report")
 public class PortfolioReport {
 
+    public static final String GENERATING = "GENERATING";
+    public static final String READY = "READY";
+    public static final String FAILED = "FAILED";
+    public static final String DELIVERY_NOT_CONFIGURED = "NOT_CONFIGURED";
+    public static final String DELIVERY_PENDING = "PENDING";
+    public static final String DELIVERY_SENT = "SENT";
+    public static final String DELIVERY_FAILED = "FAILED";
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -105,34 +113,56 @@ public class PortfolioReport {
         this.valuationDate = data.valuationDate();
         this.baseCurrency = data.baseCurrency();
         this.triggerType = triggerType;
-        this.status = "GENERATING";
+        this.status = GENERATING;
         this.generatedBy = generatedBy;
         this.valuationComplete = data.valuationComplete();
         this.provisionalPrices = data.provisionalPrices();
         this.imageSize = 0;
         this.pdfSize = 0;
-        this.deliveryStatus = "NOT_CONFIGURED";
+        this.deliveryStatus = DELIVERY_NOT_CONFIGURED;
         this.deliveryMessage = "WhatsApp Web todavía no ha enviado este informe.";
     }
 
+    /** Un informe solo pasa a listo desde la generación y con ambos artefactos. */
     public void markReady(byte[] imageData, byte[] pdfData, OffsetDateTime generatedAt) {
+        requireStatus(GENERATING, "marcar como listo");
+        if (imageData == null || imageData.length == 0 || pdfData == null || pdfData.length == 0) {
+            throw new IllegalStateException("Un informe listo debe incluir imagen y PDF.");
+        }
         this.imageData = imageData;
         this.pdfData = pdfData;
         this.imageSize = imageData.length;
         this.pdfSize = pdfData.length;
         this.generatedAt = generatedAt;
-        this.status = "READY";
+        this.status = READY;
         this.errorMessage = null;
     }
 
+    /** Una generación interrumpida termina fallida; un informe listo no se degrada. */
     public void markFailed(String message) {
-        this.status = "FAILED";
-        this.errorMessage = shorten(message, 1000);
+        requireStatus(GENERATING, "marcar como fallido");
+        this.status = FAILED;
+        this.errorMessage = shorten(
+                message == null || message.isBlank() ? "No fue posible generar el informe." : message,
+                1000);
     }
 
+    /** La entrega solo existe sobre informes listos y conserva el último resultado. */
     public void markDelivery(String status, String message) {
+        requireStatus(READY, "registrar una entrega");
         this.deliveryStatus = status;
         this.deliveryMessage = shorten(message, 500);
+    }
+
+    public boolean isGenerating() {
+        return GENERATING.equals(status);
+    }
+
+    private void requireStatus(String expected, String action) {
+        if (!expected.equals(status)) {
+            throw new IllegalStateException(
+                    "No se puede " + action + " un informe en estado " + status + ".");
+        }
     }
 
     private String shorten(String value, int limit) {

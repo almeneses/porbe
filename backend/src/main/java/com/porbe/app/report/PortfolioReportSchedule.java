@@ -47,7 +47,7 @@ public class PortfolioReportSchedule extends WeeklySchedule {
         this.updatedBy = updatedBy;
     }
 
-    void markRunning(OffsetDateTime runAt) {
+    public void markRunning(OffsetDateTime runAt) {
         super.markRunning(runAt, "Generación automática en curso.");
     }
 

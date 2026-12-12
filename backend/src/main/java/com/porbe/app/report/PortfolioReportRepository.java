@@ -34,4 +34,8 @@ public interface PortfolioReportRepository extends JpaRepository<PortfolioReport
             String status);
 
     Optional<PortfolioReport> findFirstByStatusOrderByCreatedAtDesc(String status);
+
+    List<PortfolioReport> findByStatus(String status);
+
+    List<PortfolioReport> findByStatusAndDeliveryStatus(String status, String deliveryStatus);
 }

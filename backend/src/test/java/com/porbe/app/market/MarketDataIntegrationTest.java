@@ -312,7 +312,7 @@ class MarketDataIntegrationTest {
         var refreshed = new MarketDataSeries("COP=X", "USD/COP", "COP", "CCY", "CURRENCY", "Europe/London",
                 new BigDecimal("4300"), List.of(nucoBar(latest, "4250"), nucoBar(earlier, "4050"),
                         new DailyMarketBar(latest, null, new BigDecimal("4400"), new BigDecimal("4200"),
-                                new BigDecimal("4300"), new BigDecimal("4250"), null, false)));
+                                new BigDecimal("4300"), new BigDecimal("4250"), null, true)));
         assertThat(persistenceService.save(refreshed, "UPDATED_SOURCE")).isEqualTo(2);
         assertThat(persistenceService.save(refreshed, "UPDATED_SOURCE")).isEqualTo(2);
 
@@ -326,7 +326,7 @@ class MarketDataIntegrationTest {
         assertThat(prices.getLast().low()).isEqualByComparingTo("4200");
         assertThat(prices.getLast().adjustedClose()).isEqualByComparingTo("4250");
         assertThat(prices.getLast().volume()).isNull();
-        assertThat(prices.getLast().finalClose()).isFalse();
+        assertThat(prices.getLast().finalClose()).isTrue();
         var instrument = instrumentRepository.findByTicker("COP=X").orElseThrow();
         assertThat(priceRepository.findTopByInstrumentOrderByPriceDateDesc(instrument).orElseThrow().getSource())
                 .isEqualTo("UPDATED_SOURCE");

@@ -61,7 +61,7 @@ public class PortfolioReportScheduleService {
     /** Marca la ejecución antes de generar artefactos para impedir reclamos duplicados. */
     @Transactional
     public Optional<ZoneId> claimIfDue() {
-        var schedule = schedule();
+        var schedule = scheduleForUpdate();
         var now = clock.instant();
         if (!schedule.isDue(now)) {
             return Optional.empty();
@@ -80,11 +80,21 @@ public class PortfolioReportScheduleService {
 
     private PortfolioReportSchedule schedule() {
         return repository.findById(PortfolioReportSchedule.WEEKLY_REPORT)
-                .orElseGet(() -> repository.save(new PortfolioReportSchedule(
-                        DayOfWeek.FRIDAY,
-                        LocalTime.of(17, 30),
-                        DEFAULT_ZONE.getId(),
-                        "system")));
+                .orElseGet(this::newSchedule);
+    }
+
+    /** Bloquea la fila para que dos instancias no reclamen la misma ejecución. */
+    private PortfolioReportSchedule scheduleForUpdate() {
+        return repository.findByIdForUpdate(PortfolioReportSchedule.WEEKLY_REPORT)
+                .orElseGet(this::newSchedule);
+    }
+
+    private PortfolioReportSchedule newSchedule() {
+        return repository.save(new PortfolioReportSchedule(
+                DayOfWeek.FRIDAY,
+                LocalTime.of(17, 30),
+                DEFAULT_ZONE.getId(),
+                "system"));
     }
 
     private PortfolioReportScheduleResponse toResponse(PortfolioReportSchedule schedule) {

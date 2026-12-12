@@ -18,6 +18,12 @@ import org.hibernate.annotations.UpdateTimestamp;
 @MappedSuperclass
 public abstract class WeeklySchedule {
 
+    public static final String RUNNING = "RUNNING";
+    public static final String SUCCESS = "SUCCESS";
+    public static final String PARTIAL = "PARTIAL";
+    public static final String FAILED = "FAILED";
+
+
     @Column(nullable = false)
     private boolean enabled;
 
@@ -95,7 +101,7 @@ public abstract class WeeklySchedule {
 
     protected void markRunning(OffsetDateTime runAt, String message) {
         this.lastRunAt = runAt;
-        this.lastRunStatus = "RUNNING";
+        this.lastRunStatus = RUNNING;
         this.lastRunMessage = message;
     }
 
