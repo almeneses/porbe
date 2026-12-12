@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "4b355767-23da-4c42-a2e4-aec4e9d40f83",
+  "status": "current",
+  "command": "deliver",
+  "type": "lifecycle",
+  "input": "/home/alejo/projects/porbe/.archify/lifecycle-bolsillos-20261212-161130/candidates/bolsillos.json",
+  "output": "/home/alejo/projects/porbe/docs/diagrams/bolsillos.html",
+  "specification": {
+    "sha256": "cb0ccbd4d3f75a9aa45ba620ac4f9d52b5fd21a2f2675e171013c0d722b94a60",
+    "bytes": 3427
+  },
+  "artifact": {
+    "sha256": "29f2b001a2245f56223c8f3c231871f557d9398529a00a2fd8ec7db78276e76b",
+    "bytes": 934462
+  }
+}

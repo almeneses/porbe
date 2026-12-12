@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "lifecycle",
+  "quality": "showcase",
+  "specification": {
+    "path": "/home/alejo/projects/porbe/.archify/lifecycle-bolsillos-20261212-161130/candidates/bolsillos.json",
+    "sha256": "cb0ccbd4d3f75a9aa45ba620ac4f9d52b5fd21a2f2675e171013c0d722b94a60",
+    "bytes": 3427
+  },
+  "artifact": {
+    "path": "/home/alejo/projects/porbe/docs/diagrams/bolsillos.html",
+    "sha256": "29f2b001a2245f56223c8f3c231871f557d9398529a00a2fd8ec7db78276e76b",
+    "bytes": 934462
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
+  },
+  "diagnostics": [],
+  "diagnosticSummary": {
+    "total": 0,
+    "shown": 0,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "/home/alejo/projects/porbe/docs/diagrams/bolsillos.finalize.json",
+    "summaryReceipt": "/home/alejo/projects/porbe/docs/diagrams/bolsillos.finalize-summary.json",
+    "browserCheckReceipt": "/home/alejo/projects/porbe/docs/diagrams/bolsillos.browser-check.json"
+  },
+  "repositoryReferences": {
+    "status": "verified",
+    "revision": "40a2f25d6df54b157adb526eac84051a2ca06972",
+    "count": 4
+  },
+  "update": {
+    "status": "current",
+    "installedVersion": "3.3.5",
+    "availableVersion": "3.3.5",
+    "releaseNotes": null,
+    "checkedAt": "2026-12-12T21:09:17.925Z",
+    "source": "cache",
+    "noticeRequired": false,
+    "noticeText": null
+  },
+  "visualReview": "not-requested",
+  "durationMs": 2792,
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  }
+}

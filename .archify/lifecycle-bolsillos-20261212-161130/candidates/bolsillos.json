@@ -1,0 +1,143 @@
+{
+  "schema_version": 3,
+  "diagram_type": "lifecycle",
+  "meta": {
+    "title": "Ciclo de vida de un bolsillo o CDT",
+    "subtitle": "Porbe · rendimiento diario, vencimiento y cierre",
+    "locale": "es",
+    "output": "docs/diagrams/bolsillos.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "git@github.com:almeneses/porbe.git",
+      "revision": "40a2f25d6df54b157adb526eac84051a2ca06972",
+      "link_mode": "local-only"
+    }
+  },
+  "mainPath": [
+    "nuevo",
+    "activo",
+    "vencido",
+    "cerrado"
+  ],
+  "states": [
+    {
+      "id": "nuevo",
+      "type": "start",
+      "label": "Nuevo bolsillo",
+      "sublabel": "principal, tasa EA y plazo",
+      "tag": "registro",
+      "step": "01",
+      "sources": [
+        {
+          "path": "backend/src/main/java/com/porbe/app/pocket/PortfolioPocketService.java",
+          "line": 65,
+          "end_line": 98
+        }
+      ]
+    },
+    {
+      "id": "activo",
+      "type": "active",
+      "label": "Activo",
+      "sublabel": "devenga cada día",
+      "tag": "ACTIVE",
+      "step": "02",
+      "sources": [
+        {
+          "path": "backend/src/main/java/com/porbe/app/pocket/PortfolioPocket.java",
+          "line": 134,
+          "end_line": 170
+        }
+      ]
+    },
+    {
+      "id": "vencido",
+      "type": "waiting",
+      "label": "Vencido",
+      "sublabel": "el rendimiento se congela",
+      "tag": "MATURED",
+      "step": "03",
+      "sources": [
+        {
+          "path": "backend/src/main/java/com/porbe/app/pocket/PortfolioPocket.java",
+          "line": 134,
+          "end_line": 153
+        }
+      ]
+    },
+    {
+      "id": "cerrado",
+      "type": "neutral",
+      "label": "Cerrado",
+      "sublabel": "el rendimiento pasa a efectivo",
+      "tag": "CLOSED",
+      "step": "04",
+      "sources": [
+        {
+          "path": "backend/src/main/java/com/porbe/app/pocket/PortfolioPocket.java",
+          "line": 120,
+          "end_line": 132
+        }
+      ]
+    }
+  ],
+  "transitions": [
+    {
+      "from": "nuevo",
+      "to": "activo",
+      "label": "registrar"
+    },
+    {
+      "from": "activo",
+      "to": "vencido",
+      "label": "cumple el plazo"
+    },
+    {
+      "from": "vencido",
+      "to": "cerrado",
+      "label": "cerrar"
+    },
+    {
+      "from": "activo",
+      "to": "cerrado",
+      "label": "cerrar antes"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "Fórmula",
+      "items": [
+        "Rendimiento = principal × ((1 + EA)^(días/365) − 1)",
+        "Los días se recortan por el plazo y por el cierre",
+        "La tasa EA se ingresa en porcentaje: 11,5 = 11,5 %"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "Contabilidad",
+      "items": [
+        "El principal sigue siendo efectivo del portafolio",
+        "Solo el rendimiento se suma al valor y a los ingresos",
+        "Al cerrar, el rendimiento acumulado pasa a efectivo"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "En el informe",
+      "items": [
+        "Entra en el valor semanal, el TWR y los dividendos",
+        "Aparece como 'Bolsillos y CDTs' en el desglose",
+        "Si falta la tasa USD/COP, la valoración queda incompleta"
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Estados",
+      "items": [
+        "Activo, vencido y cerrado se derivan de las fechas",
+        "Solo el cierre se persiste y es terminal"
+      ]
+    }
+  ]
+}

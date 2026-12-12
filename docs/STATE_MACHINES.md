@@ -14,7 +14,7 @@ Convenciones:
 Cada máquina tiene su diagrama generado con Archify: una imagen fija para lectura rápida y una versión interactiva con tema claro/oscuro, zoom y exportación. Las fuentes citadas en cada diagrama apuntan al código de este repositorio en el commit `69ebcce`.
 
 - [Informe](diagrams/informe.html) · [Entrega](diagrams/entrega.html) · [Programación semanal](diagrams/programacion.html) · [Precio y cierre](diagrams/precio.html)
-- [Indicación de IA](diagrams/ia.html) · [Importación](diagrams/importacion.html) · [Operación](diagrams/operacion.html) · [WhatsApp Web](diagrams/whatsapp.html)
+- [Indicación de IA](diagrams/ia.html) · [Importación](diagrams/importacion.html) · [Operación](diagrams/operacion.html) · [WhatsApp Web](diagrams/whatsapp.html) · [Bolsillos](diagrams/bolsillos.html)
 
 ---
 
@@ -357,6 +357,10 @@ Prioridad aplicada: primero integridad del dato financiero (1, 4, 5), luego efec
 
 **Dónde**: tabla `portfolio_pocket`, entidad `PortfolioPocket`, servicio `PortfolioPocketService`, página `Bolsillos` de la interfaz.
 
+![Ciclo de vida de un bolsillo o CDT](diagrams/bolsillos.png)
+
+*[Abrir el diagrama interactivo](diagrams/bolsillos.html).*
+
 ```
                    fecha >= inicio + plazo
    (nuevo) ──► ACTIVO ─────────────────────► VENCIDO
@@ -422,4 +426,5 @@ Los ocho diagramas se generaron con Archify (`lifecycle`) a partir de las transi
 - `docs/diagrams/importacion.html` — lote de importación
 - `docs/diagrams/operacion.html` — operación del libro
 - `docs/diagrams/whatsapp.html` — sesión de WhatsApp Web
+- `docs/diagrams/bolsillos.html` — ciclo de vida de un bolsillo o CDT
 
