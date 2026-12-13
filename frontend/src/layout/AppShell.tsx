@@ -1,11 +1,12 @@
 import { ChartNoAxesCombined, Clock3, FileImage, FileSpreadsheet, History, LayoutDashboard, LogOut, PiggyBank, Settings } from 'lucide-react'
-import { useState } from 'react'
+import { Suspense, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { NavLink, Outlet } from 'react-router-dom'
 import { useAuth } from '../auth/AuthProvider'
 import { Logo } from '../components/Logo'
 import { ThemeToggle } from '../components/ThemeToggle'
 import { PortfolioSwitcher } from '../components/PortfolioSwitcher'
+import { LoadingState } from '../components/ui'
 
 /** Navegación principal compartida por escritorio y móvil. */
 const navigation = [
@@ -73,7 +74,7 @@ export function AppShell() {
         </header>
         <main className="page-content">
           <div className="desktop-theme"><ThemeToggle /></div>
-          <Outlet />
+          <Suspense fallback={<LoadingState label={t('app.loading')} />}><Outlet /></Suspense>
         </main>
         <nav className="bottom-nav" aria-label="Navegación móvil">
           {mobileNavigation.map(({ to, label, icon: Icon }) => (

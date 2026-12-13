@@ -1,15 +1,18 @@
+import { lazy } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { ProtectedRoute } from './auth/ProtectedRoute'
 import { AppShell } from './layout/AppShell'
 import { DashboardPage } from './pages/DashboardPage'
-import { HistoryPage } from './pages/HistoryPage'
 import { LoginPage } from './pages/LoginPage'
-import { ImportPage } from './pages/ImportPage'
-import { MarketDataPage } from './pages/MarketDataPage'
-import { OperationsPage } from './pages/OperationsPage'
-import { PocketsPage } from './pages/PocketsPage'
-import { ReportsPage } from './pages/ReportsPage'
-import { SettingsPage } from './pages/SettingsPage'
+
+// El login y el resumen viajan en el paquete inicial; las demás pantallas se descargan al visitarlas.
+const HistoryPage = lazy(() => import('./pages/HistoryPage').then((module) => ({ default: module.HistoryPage })))
+const OperationsPage = lazy(() => import('./pages/OperationsPage').then((module) => ({ default: module.OperationsPage })))
+const PocketsPage = lazy(() => import('./pages/PocketsPage').then((module) => ({ default: module.PocketsPage })))
+const ImportPage = lazy(() => import('./pages/ImportPage').then((module) => ({ default: module.ImportPage })))
+const MarketDataPage = lazy(() => import('./pages/MarketDataPage').then((module) => ({ default: module.MarketDataPage })))
+const ReportsPage = lazy(() => import('./pages/ReportsPage').then((module) => ({ default: module.ReportsPage })))
+const SettingsPage = lazy(() => import('./pages/SettingsPage').then((module) => ({ default: module.SettingsPage })))
 
 /** Define las rutas públicas y privadas que componen la aplicación. */
 export function App() {

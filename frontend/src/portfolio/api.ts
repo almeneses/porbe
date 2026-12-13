@@ -1,4 +1,4 @@
-import { ApiRequestError, apiRequest } from '../auth/api'
+import { ApiRequestError, apiRequest, apiSend, queryString } from '../auth/api'
 
 /** Error de validación asociado a una fila o al archivo completo. */
 export interface ImportRowError {
@@ -237,17 +237,8 @@ export function isOperationValidationPayload(value: unknown): value is Operation
 }
 
 function operationQuery(portfolioId: number, filters: OperationFilters = {}) {
-  const params = new URLSearchParams()
-  params.set('portfolioId', String(portfolioId))
-  if (filters.from) params.set('from', filters.from)
-  if (filters.to) params.set('to', filters.to)
-  if (filters.ticker) params.set('ticker', filters.ticker)
-  if (filters.type) params.set('type', filters.type)
-  if (filters.sourceType) params.set('sourceType', filters.sourceType)
-  if (filters.importBatchId !== '' && filters.importBatchId != null) {
-    params.set('importBatchId', String(filters.importBatchId))
-  }
-  return params.size > 0 ? `?${params.toString()}` : ''
+  const { from, to, ticker, type, sourceType, importBatchId } = filters
+  return queryString({ portfolioId, from, to, ticker, type, sourceType, importBatchId })
 }
 
 /** Cliente de importaciones y consultas del libro de operaciones. */
@@ -257,10 +248,7 @@ export const portfolioApi = {
     const formData = new FormData()
     formData.append('file', file)
     try {
-      return await apiRequest<PortfolioImportResult>(`/api/portfolio-import?portfolioId=${portfolioId}`, {
-        method: 'POST',
-        body: formData,
-      })
+      return await apiSend<PortfolioImportResult>('POST', `/api/portfolio-import?portfolioId=${portfolioId}`, formData)
     } catch (error) {
       if (error instanceof ApiRequestError && isImportResult(error.payload)) {
         return error.payload
@@ -270,27 +258,16 @@ export const portfolioApi = {
   },
   operations: (portfolioId: number, filters: OperationFilters = {}) =>
     apiRequest<OperationsResponse>(`/api/operations${operationQuery(portfolioId, filters)}`),
-  createOperation: (portfolioId: number, operation: OperationInput) => apiRequest<PortfolioOperation>(`/api/operations?portfolioId=${portfolioId}`, {
-    method: 'POST',
-    body: JSON.stringify(operation),
-  }),
+  createOperation: (portfolioId: number, operation: OperationInput) =>
+    apiSend<PortfolioOperation>('POST', `/api/operations?portfolioId=${portfolioId}`, operation),
   updateOperation: (portfolioId: number, id: number, operation: OperationInput) =>
-    apiRequest<PortfolioOperation>(`/api/operations/${id}?portfolioId=${portfolioId}`, {
-      method: 'PUT',
-      body: JSON.stringify(operation),
-    }),
-  deleteOperation: (portfolioId: number, id: number) => apiRequest<void>(`/api/operations/${id}?portfolioId=${portfolioId}`, { method: 'DELETE' }),
+    apiSend<PortfolioOperation>('PUT', `/api/operations/${id}?portfolioId=${portfolioId}`, operation),
+  deleteOperation: (portfolioId: number, id: number) => apiSend<void>('DELETE', `/api/operations/${id}?portfolioId=${portfolioId}`),
   operationBatches: (portfolioId: number) => apiRequest<OperationBatch[]>(`/api/operation-batches?portfolioId=${portfolioId}`),
-  revertOperationBatch: (portfolioId: number, id: number) => apiRequest<void>(`/api/operation-batches/${id}?portfolioId=${portfolioId}`, { method: 'DELETE' }),
+  revertOperationBatch: (portfolioId: number, id: number) => apiSend<void>('DELETE', `/api/operation-batches/${id}?portfolioId=${portfolioId}`),
   operationAudit: (portfolioId: number) => apiRequest<OperationAuditEntry[]>(`/api/operation-audit?portfolioId=${portfolioId}`),
   operationExportUrl: (portfolioId: number, filters: OperationFilters = {}) => `/api/operations/export${operationQuery(portfolioId, filters)}`,
   summary: (portfolioId: number) => apiRequest<PortfolioSummary>(`/api/portfolio/summary?portfolioId=${portfolioId}`),
-  weeklyHistory: (portfolioId: number, from?: string, to?: string) => {
-    const params = new URLSearchParams()
-    params.set('portfolioId', String(portfolioId))
-    if (from) params.set('from', from)
-    if (to) params.set('to', to)
-    const query = params.size > 0 ? `?${params.toString()}` : ''
-    return apiRequest<PortfolioHistory>(`/api/portfolio/history/weekly${query}`)
-  },
+  weeklyHistory: (portfolioId: number, from?: string, to?: string) =>
+    apiRequest<PortfolioHistory>(`/api/portfolio/history/weekly${queryString({ portfolioId, from, to })}`),
 }

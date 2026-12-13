@@ -1,4 +1,4 @@
-import { apiRequest } from '../auth/api'
+import { apiRequest, apiSend } from '../auth/api'
 
 /** Bolsillo o CDT con su rendimiento calculado a hoy. */
 export interface Pocket {
@@ -37,18 +37,9 @@ export interface PocketInput {
 
 export const pocketApi = {
   list: (portfolioId: number) => apiRequest<Pocket[]>(`/api/pockets?portfolioId=${portfolioId}`),
-  create: (portfolioId: number, pocket: PocketInput) =>
-    apiRequest<Pocket>(`/api/pockets?portfolioId=${portfolioId}`, {
-      method: 'POST',
-      body: JSON.stringify(pocket),
-    }),
+  create: (portfolioId: number, pocket: PocketInput) => apiSend<Pocket>('POST', `/api/pockets?portfolioId=${portfolioId}`, pocket),
   update: (portfolioId: number, id: number, pocket: PocketInput) =>
-    apiRequest<Pocket>(`/api/pockets/${id}?portfolioId=${portfolioId}`, {
-      method: 'PUT',
-      body: JSON.stringify(pocket),
-    }),
-  close: (portfolioId: number, id: number) =>
-    apiRequest<Pocket>(`/api/pockets/${id}/close?portfolioId=${portfolioId}`, { method: 'POST' }),
-  remove: (portfolioId: number, id: number) =>
-    apiRequest<void>(`/api/pockets/${id}?portfolioId=${portfolioId}`, { method: 'DELETE' }),
+    apiSend<Pocket>('PUT', `/api/pockets/${id}?portfolioId=${portfolioId}`, pocket),
+  close: (portfolioId: number, id: number) => apiSend<Pocket>('POST', `/api/pockets/${id}/close?portfolioId=${portfolioId}`),
+  remove: (portfolioId: number, id: number) => apiSend<void>('DELETE', `/api/pockets/${id}?portfolioId=${portfolioId}`),
 }

@@ -12,120 +12,77 @@ import {
   Send,
   Sparkles,
 } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
+import type { FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ApiRequestError } from '../auth/api'
+import { ErrorAlert, LoadingState, PageHeading } from '../components/ui'
+import { useAction, usePolling, useResource } from '../hooks'
 import { reportApi } from '../report/api'
-import type { PortfolioReport, PortfolioReportAiSettings, PortfolioReportSchedule, WhatsAppConnectionStatus, WhatsAppRecipient } from '../report/api'
+import type { PortfolioReport, PortfolioReportSchedule, WhatsAppConnectionStatus, WhatsAppRecipient } from '../report/api'
 import { formatDate, formatDateTime, formatTime } from '../utils/formatters'
 import { usePortfolio } from '../portfolio/PortfolioProvider'
 
 /** Genera, previsualiza y conserva los informes periódicos del portafolio. */
 export function ReportsPage() {
-  // TODO: simplify and enhance this
   const { t } = useTranslation()
   const { activePortfolio } = usePortfolio()
   const initialRange = useMemo(defaultReportRange, [])
   const [from, setFrom] = useState(initialRange.from)
   const [to, setTo] = useState(initialRange.to)
-  const [reports, setReports] = useState<PortfolioReport[]>([])
-  const [schedule, setSchedule] = useState<PortfolioReportSchedule | null>(null)
-  const [whatsAppStatus, setWhatsAppStatus] = useState<WhatsAppConnectionStatus | null>(null)
-  const [recipients, setRecipients] = useState<WhatsAppRecipient[]>([])
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [recipientId, setRecipientId] = useState<number | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [generating, setGenerating] = useState(false)
-  const [sending, setSending] = useState(false)
-  const [feedback, setFeedback] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [aiInfo, setAiInfo] = useState<PortfolioReportAiSettings | null>(null)
+  // El estado de WhatsApp llega con la carga inicial y luego se refresca cada 5 segundos.
+  const [whatsAppStatus, setWhatsAppStatus] = usePolling(reportApi.whatsAppStatus, 5000, true, false)
+  const workspace = useResource(async () => {
+    const [reports, schedule, connection, aiInfo, configuredRecipients] = await Promise.all([
+      reportApi.list(activePortfolio.id),
+      reportApi.schedule(),
+      reportApi.whatsAppStatus(),
+      reportApi.aiInfo(),
+      reportApi.whatsAppRecipients(),
+    ])
+    const recipients = configuredRecipients.filter((recipient) => recipient.enabled)
+    setWhatsAppStatus(connection)
+    setRecipientId((current) => recipients.some((recipient) => recipient.id === current) ? current : recipients[0]?.id ?? null)
+    setSelectedId(reports.find((item) => item.status === 'READY')?.id ?? null)
+    return { reports, schedule, aiInfo, recipients }
+  }, [activePortfolio.id], t('reports.loadError'))
+  const action = useAction<'generate' | 'send'>()
+  const { reports = [], schedule = null, aiInfo = null, recipients = [] } = workspace.data ?? {}
+  const loading = !workspace.data && !workspace.error
+  const error = action.error ?? workspace.error
+  const selected = reports.find((report) => report.id === selectedId) ?? null
 
-  const load = useCallback(async () => {
-    try {
-      const [items, configuredSchedule, connection, aiInfo, configuredRecipients] = await Promise.all([
-        reportApi.list(activePortfolio.id),
-        reportApi.schedule(),
-        reportApi.whatsAppStatus(),
-        reportApi.aiInfo(),
-        reportApi.whatsAppRecipients(),
-      ])
-      setReports(items)
-      setSchedule(configuredSchedule)
-      setWhatsAppStatus(connection)
-      setAiInfo(aiInfo)
-      const activeRecipients = configuredRecipients.filter((recipient) => recipient.enabled)
-      setRecipients(activeRecipients)
-      setRecipientId((current) => activeRecipients.some((recipient) => recipient.id === current) ? current : activeRecipients[0]?.id ?? null)
-      setSelectedId(items.find((item) => item.status === 'READY')?.id ?? null)
-      setError(null)
-    } catch (requestError) {
-      setError(requestError instanceof ApiRequestError ? requestError.message : t('reports.loadError'))
-    } finally {
-      setLoading(false)
-    }
-  }, [activePortfolio.id, t])
-
-  useEffect(() => { void load() }, [load])
-
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      void reportApi.whatsAppStatus().then(setWhatsAppStatus).catch(() => undefined)
-    }, 5000)
-    return () => window.clearInterval(timer)
-  }, [])
-
-  async function generate(event: React.FormEvent<HTMLFormElement>) {
+  function generate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    setGenerating(true)
-    setError(null)
-    try {
+    void action.run(async () => {
       const generated = await reportApi.generate(activePortfolio.id, from, to)
       setSelectedId(generated.id)
-      setFeedback(null)
-      await load()
-    } catch (requestError) {
-      setError(requestError instanceof ApiRequestError ? requestError.message : t('reports.generateError'))
-    } finally {
-      setGenerating(false)
-    }
+      await workspace.reload()
+    }, t('reports.generateError'), 'generate')
   }
 
   /** El diálogo del navegador evita envíos accidentales mientras el botón sea temporal. */
-  async function sendByWhatsApp() {
+  function sendByWhatsApp() {
     const recipient = recipients.find((item) => item.id === recipientId)
     if (!selected || !recipient) return
     if (!window.confirm(t('reports.sendConfirm', { recipient: `${recipient.name} (${recipient.phoneNumber})` }))) return
-
-    setSending(true)
-    setError(null)
-    setFeedback(null)
-    try {
+    void action.run(async () => {
       const delivered = await reportApi.sendByWhatsApp(selected.id, recipient.id)
-      setReports((current) => current.map((report) => report.id === delivered.id ? delivered : report))
-      setFeedback(t('reports.sendSuccess'))
-    } catch (requestError) {
-      setError(requestError instanceof ApiRequestError ? requestError.message : t('reports.sendError'))
-    } finally {
-      setSending(false)
-    }
+      workspace.setData((current) => current && { ...current, reports: current.reports.map((report) => report.id === delivered.id ? delivered : report) })
+      return t('reports.sendSuccess')
+    }, t('reports.sendError'), 'send')
   }
 
-  const selected = reports.find((report) => report.id === selectedId) ?? null
-
+  const generating = action.pending === 'generate'
   return (
     <div className="reports-page page-enter">
-      <header className="page-heading reports-heading">
-        <div>
-          <span className="eyebrow">{t('reports.eyebrow')}</span>
-          <h1>{t('reports.title')}</h1>
-          <p>{t('reports.subtitle')}</p>
-        </div>
-        {schedule && <ScheduleBadge schedule={schedule} />}
-      </header>
+      <PageHeading section="reports" className="reports-heading">
+        {schedule && <div className="system-pill"><span />{t(schedule.enabled ? 'reports.scheduleActive' : 'reports.scheduleInactive')}</div>}
+      </PageHeading>
 
-      {error && <div className="inline-alert inline-alert--error"><AlertCircle size={19} /><strong>{error}</strong></div>}
-      {feedback && <div className="inline-alert inline-alert--success"><CheckCircle2 size={19} /><strong>{feedback}</strong></div>}
+      {error && <ErrorAlert message={error} />}
+      {action.notice && <div className="inline-alert inline-alert--success"><CheckCircle2 size={19} /><strong>{action.notice}</strong></div>}
 
       <section className="report-builder-card">
         <div className="report-builder-card__intro">
@@ -134,7 +91,7 @@ export function ReportsPage() {
         </div>
         <form onSubmit={generate}>
           <label><span>{t('reports.from')}</span><input type="date" value={from} max={to} onChange={(event) => setFrom(event.target.value)} required /></label>
-          <label><span>{t('reports.to')}</span><input type="date" value={to} min={from} max={todayInput()} onChange={(event) => setTo(event.target.value)} required /></label>
+          <label><span>{t('reports.to')}</span><input type="date" value={to} min={from} max={dateInput(new Date())} onChange={(event) => setTo(event.target.value)} required /></label>
           <button className="secondary-button" type="submit" disabled={generating}>
             {generating ? <LoaderCircle className="spin" size={17} /> : <FileImage size={17} />}
             {t(generating ? 'reports.generating' : 'reports.generate')}
@@ -145,23 +102,24 @@ export function ReportsPage() {
       </section>
 
       {loading ? (
-        <div className="page-state"><LoaderCircle className="spin" size={26} /><span>{t('reports.loading')}</span></div>
+        <LoadingState label={t('reports.loading')} size={26} />
       ) : (
-        <div className="report-workspace">
-          <ReportPreview
-            report={selected}
-            whatsAppStatus={whatsAppStatus}
-            recipients={recipients}
-            recipientId={recipientId}
-            sending={sending}
-            onRecipientChange={setRecipientId}
-            onSend={sendByWhatsApp}
-          />
-          <ReportScheduleCard schedule={schedule} whatsAppStatus={whatsAppStatus} />
-        </div>
+        <>
+          <div className="report-workspace">
+            <ReportPreview
+              report={selected}
+              whatsAppStatus={whatsAppStatus}
+              recipients={recipients}
+              recipientId={recipientId}
+              sending={action.pending === 'send'}
+              onRecipientChange={setRecipientId}
+              onSend={sendByWhatsApp}
+            />
+            <ReportScheduleCard schedule={schedule} whatsAppStatus={whatsAppStatus} />
+          </div>
+          <ReportHistory reports={reports} selectedId={selectedId} onSelect={setSelectedId} />
+        </>
       )}
-
-      {!loading && <ReportHistory reports={reports} selectedId={selectedId} onSelect={setSelectedId} />}
     </div>
   )
 }
@@ -220,11 +178,6 @@ function ReportPreview({ report, whatsAppStatus, recipients, recipientId, sendin
   )
 }
 
-function ScheduleBadge({ schedule }: { schedule: PortfolioReportSchedule }) {
-  const { t } = useTranslation()
-  return <div className="system-pill"><span />{t(schedule.enabled ? 'reports.scheduleActive' : 'reports.scheduleInactive')}</div>
-}
-
 function ReportScheduleCard({ schedule, whatsAppStatus }: { schedule: PortfolioReportSchedule | null; whatsAppStatus: WhatsAppConnectionStatus | null }) {
   const { t } = useTranslation()
   return (
@@ -258,6 +211,12 @@ function ReportScheduleCard({ schedule, whatsAppStatus }: { schedule: PortfolioR
   )
 }
 
+interface ReportItemProps {
+  report: PortfolioReport
+  selected: boolean
+  onSelect: (id: number) => void
+}
+
 function ReportHistory({ reports, selectedId, onSelect }: { reports: PortfolioReport[]; selectedId: number | null; onSelect: (id: number) => void }) {
   const { t } = useTranslation()
   return (
@@ -273,12 +232,12 @@ function ReportHistory({ reports, selectedId, onSelect }: { reports: PortfolioRe
   )
 }
 
-function ReportHistoryRow({ report, selected, onSelect }: { report: PortfolioReport; selected: boolean; onSelect: (id: number) => void }) {
+function ReportHistoryRow({ report, selected, onSelect }: ReportItemProps) {
   const { t } = useTranslation()
   return <tr className={selected ? 'is-selected' : ''}><td><strong>{formatDate(report.from)} - {formatDate(report.to)}</strong><small>{report.portfolioName}</small></td><td>{t(`reports.trigger.${report.triggerType}`)}</td><td>{report.generatedAt ? formatDateTime(report.generatedAt) : '—'}</td><td><ReportStatus report={report} /></td><td>{t(`reports.deliveryStatus.${report.deliveryStatus}`)}</td><td><button className="table-view-action" type="button" onClick={() => onSelect(report.id)}><FileImage size={15} />{t('reports.view')}</button></td></tr>
 }
 
-function ReportHistoryCard({ report, selected, onSelect }: { report: PortfolioReport; selected: boolean; onSelect: (id: number) => void }) {
+function ReportHistoryCard({ report, selected, onSelect }: ReportItemProps) {
   const { t } = useTranslation()
   return <article className={`report-history-card${selected ? ' is-selected' : ''}`}><div><strong>{formatDate(report.from)} - {formatDate(report.to)}</strong><span>{t(`reports.trigger.${report.triggerType}`)}</span></div><ReportStatus report={report} /><button type="button" onClick={() => onSelect(report.id)}>{t('reports.view')}</button></article>
 }
@@ -298,8 +257,6 @@ function defaultReportRange() {
   monday.setDate(friday.getDate() - 4)
   return { from: dateInput(monday), to: dateInput(friday) }
 }
-
-function todayInput() { return dateInput(new Date()) }
 
 function dateInput(value: Date) {
   const year = value.getFullYear()

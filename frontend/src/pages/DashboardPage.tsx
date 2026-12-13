@@ -10,48 +10,35 @@ import {
   Sparkles,
   WalletCards,
 } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import type { LucideIcon } from 'lucide-react'
+import { lazy, Suspense, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthProvider'
-import { ApiRequestError } from '../auth/api'
-import { PortfolioHistoryChart } from '../components/PortfolioHistoryChart'
-import { PortfolioAnalyticsCharts } from '../components/PortfolioAnalyticsCharts'
+import { Details, PageHeading, PositionStatus } from '../components/ui'
+import { useResource } from '../hooks'
 import { portfolioApi } from '../portfolio/api'
 import type { PortfolioHistory, PortfolioPosition, PortfolioSummary } from '../portfolio/api'
-import { formatCurrency, formatDate, formatPercentage, formatQuantity } from '../utils/formatters'
+import { formatCurrency, formatDate, formatPercentage, formatQuantity, gainClass, moneyOrDash } from '../utils/formatters'
 import { usePortfolio } from '../portfolio/PortfolioProvider'
 import { TickerIcon } from '../components/TickerIcon'
+
+// Los gráficos se descargan aparte para que el resumen pinte primero sus cifras.
+const PortfolioHistoryChart = lazy(() => import('../components/PortfolioHistoryChart').then((module) => ({ default: module.PortfolioHistoryChart })))
+const PortfolioAnalyticsCharts = lazy(() => import('../components/PortfolioAnalyticsCharts').then((module) => ({ default: module.PortfolioAnalyticsCharts })))
+
+type MoneyWeightedKey = 'totalMoneyWeightedReturn' | 'yearMoneyWeightedReturn' | 'annualizedMoneyWeightedReturn'
+type Metric = { key: string; value: string; detail: string; icon: LucideIcon; tone: string; detailOnMobile?: boolean }
 
 /** Presenta la valoración actual, alertas y posiciones calculadas del portafolio. */
 export function DashboardPage() {
   const { t } = useTranslation()
   const { user } = useAuth()
   const { activePortfolio } = usePortfolio()
-  const [summary, setSummary] = useState<PortfolioSummary | null>(null)
-  const [history, setHistory] = useState<PortfolioHistory | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [historyError, setHistoryError] = useState<string | null>(null)
-
-  useEffect(() => {
-    let active = true
-    setSummary(null)
-    portfolioApi.summary(activePortfolio.id)
-      .then((response) => { if (active) setSummary(response) })
-      .catch((requestError) => {
-        if (active) setError(requestError instanceof ApiRequestError ? requestError.message : t('dashboard.loadError'))
-      })
-    return () => { active = false }
-  }, [activePortfolio.id, t])
-
-  useEffect(() => {
-    let active = true
-    setHistory(null)
-    portfolioApi.weeklyHistory(activePortfolio.id)
-      .then((response) => { if (active) setHistory(response) })
-      .catch(() => { if (active) setHistoryError(t('dashboard.historyLoadError')) })
-    return () => { active = false }
-  }, [activePortfolio.id, t])
+  const { data: summary, error } = useResource(() => portfolioApi.summary(activePortfolio.id), [activePortfolio.id], t('dashboard.loadError'), true)
+  const historyResource = useResource(() => portfolioApi.weeklyHistory(activePortfolio.id), [activePortfolio.id], '', true)
+  const history = historyResource.data
+  const historyError = historyResource.error === null ? null : t('dashboard.historyLoadError')
 
   const performance = useMemo(() => {
     const valued = summary?.positions.filter((position) => position.returnRate !== null) ?? []
@@ -64,18 +51,31 @@ export function DashboardPage() {
 
   const hasOperations = Boolean(summary?.operationCount)
   const currency = summary?.baseCurrency ?? 'COP'
+  const money = (value: number | undefined) => value === undefined ? '—' : formatCurrency(value, currency)
   const latestWeek = history?.weeks.at(-1)
-  const metrics = [
+  const weeklyDetail = (key: string) => t(latestWeek && latestWeek.timeWeightedReturn == null ? 'history.performanceUnavailable' : key)
+  /** Las tres tasas MWR comparten formato: guion si no hay tasa calculable, fecha de corte si la hay. */
+  const moneyWeighted = (key: MoneyWeightedKey, icon: LucideIcon, tone: string): Metric => ({
+    key,
+    detailOnMobile: true,
+    value: formatPercentage(history?.[key]),
+    detail: history?.[key] == null
+      ? t('dashboard.mwrUnavailable')
+      : t(`dashboard.${key}Detail`, { year: latestWeek?.weekEnding.slice(0, 4), date: formatDate(latestWeek!.weekEnding) }),
+    icon,
+    tone,
+  })
+  const metrics: Metric[] = [
     {
       key: 'portfolioValue',
-      value: summary ? formatCurrency(summary.portfolioValue, currency) : '—',
+      value: money(summary?.portfolioValue),
       detail: summary?.valuationDate ? t('dashboard.valuedAt', { date: formatDate(summary.valuationDate) }) : t('dashboard.noValuationDate'),
       icon: WalletCards,
       tone: 'violet',
     },
     {
       key: 'investedCapital',
-      value: summary ? formatCurrency(summary.costBasis, currency) : '—',
+      value: money(summary?.costBasis),
       detail: t('dashboard.openPositions', { count: summary?.openPositionCount ?? 0 }),
       icon: Landmark,
       tone: 'blue',
@@ -83,75 +83,35 @@ export function DashboardPage() {
     {
       key: 'timeWeightedReturn',
       value: latestWeek ? formatPercentage(latestWeek.timeWeightedReturn) : '—',
-      detail: t(latestWeek && latestWeek.timeWeightedReturn == null
-        ? 'history.performanceUnavailable' : 'dashboard.timeWeightedReturnDetail'),
+      detail: weeklyDetail('dashboard.timeWeightedReturnDetail'),
       icon: ChartSpline,
       tone: 'green',
     },
     {
       key: 'annualizedReturn',
       value: latestWeek?.annualizedReturn == null ? '—' : formatPercentage(latestWeek.annualizedReturn),
-      detail: t(latestWeek && latestWeek.timeWeightedReturn == null
-        ? 'history.performanceUnavailable' : 'dashboard.annualizedReturnDetail'),
+      detail: weeklyDetail('dashboard.annualizedReturnDetail'),
       icon: CalendarClock,
       tone: 'blue',
     },
-    {
-      key: 'totalMoneyWeightedReturn',
-      detailOnMobile: true,
-      value: formatPercentage(history?.totalMoneyWeightedReturn),
-      detail: history?.totalMoneyWeightedReturn == null
-        ? t('dashboard.mwrUnavailable')
-        : t('dashboard.totalMoneyWeightedReturnDetail', { date: formatDate(latestWeek!.weekEnding) }),
-      icon: ChartSpline,
-      tone: 'green',
-    },
-    {
-      key: 'yearMoneyWeightedReturn',
-      detailOnMobile: true,
-      value: formatPercentage(history?.yearMoneyWeightedReturn),
-      detail: history?.yearMoneyWeightedReturn == null
-        ? t('dashboard.mwrUnavailable')
-        : t('dashboard.yearMoneyWeightedReturnDetail', { year: latestWeek?.weekEnding.slice(0, 4), date: formatDate(latestWeek!.weekEnding) }),
-      icon: ChartSpline,
-      tone: 'green',
-    },
-    {
-      key: 'annualizedMoneyWeightedReturn',
-      detailOnMobile: true,
-      value: formatPercentage(history?.annualizedMoneyWeightedReturn),
-      detail: history?.annualizedMoneyWeightedReturn == null
-        ? t('dashboard.mwrUnavailable')
-        : t('dashboard.annualizedMoneyWeightedReturnDetail', { date: formatDate(latestWeek!.weekEnding) }),
-      icon: CalendarClock,
-      tone: 'blue',
-    },
+    moneyWeighted('totalMoneyWeightedReturn', ChartSpline, 'green'),
+    moneyWeighted('yearMoneyWeightedReturn', ChartSpline, 'green'),
+    moneyWeighted('annualizedMoneyWeightedReturn', CalendarClock, 'blue'),
     {
       key: 'availableCash',
-      value: summary ? formatCurrency(summary.cashBalance, currency) : '—',
+      value: money(summary?.cashBalance),
       detail: summary ? t('dashboard.netContributions', { value: formatCurrency(summary.netContributions, currency) }) : t('dashboard.calculating'),
       icon: CircleDollarSign,
       tone: 'coral',
     },
-    {
-      key: 'dividends',
-      value: summary ? formatCurrency(summary.dividends, currency) : '—',
-      detail: t('dashboard.dividendsDetail'),
-      icon: Sparkles,
-      tone: 'violet',
-    },
+    { key: 'dividends', value: money(summary?.dividends), detail: t('dashboard.dividendsDetail'), icon: Sparkles, tone: 'violet' },
   ]
 
   return (
     <div className="dashboard page-enter">
-      <header className="page-heading">
-        <div>
-          <span className="eyebrow">{t('dashboard.eyebrow')}</span>
-          <h1>{t('dashboard.greeting', { name: user?.username })}</h1>
-          <p>{t('dashboard.subtitle')}</p>
-        </div>
+      <PageHeading section="dashboard" title={t('dashboard.greeting', { name: user?.username })}>
         <div className="system-pill"><span /> {t('dashboard.status')}</div>
-      </header>
+      </PageHeading>
 
       {error && <div className="portfolio-alert portfolio-alert--error"><AlertTriangle size={19} /><span>{error}</span></div>}
 
@@ -180,35 +140,11 @@ export function DashboardPage() {
             )}
           </div>
           {summary && history && history.weeks.length > 0 ? (
-            <PortfolioHistoryChart weeks={history.weeks} currency={history.baseCurrency} defaultRange={26} />
+            <Suspense fallback={null}>
+              <PortfolioHistoryChart weeks={history.weeks} currency={history.baseCurrency} defaultRange={26} />
+            </Suspense>
           ) : (
-            <div className="empty-chart">
-              <div className="empty-chart__grid" />
-              <div className="empty-chart__content">
-                {!summary || (!history && !historyError) ? (
-                  <><LoaderCircle className="spin" size={26} /><p>{t('dashboard.calculating')}</p></>
-                ) : historyError ? (
-                  <>
-                    <span className="empty-chart__icon"><AlertTriangle size={25} /></span>
-                    <h3>{t('dashboard.chartUnavailableTitle')}</h3>
-                    <p>{historyError}</p>
-                    <Link className="secondary-button" to="/historico">{t('dashboard.retryInHistory')}</Link>
-                  </>
-                ) : (
-                  <>
-                    <span className="empty-chart__icon"><PiggyBank size={25} /></span>
-                    <h3>{t(hasOperations ? 'dashboard.readyTitle' : 'dashboard.emptyTitle')}</h3>
-                    <p>{t(hasOperations ? 'dashboard.readyBody' : 'dashboard.emptyBody', {
-                      count: summary.operationCount,
-                      positions: summary.openPositionCount,
-                    })}</p>
-                    <Link className="secondary-button" to={hasOperations ? (summary.valuationComplete ? '/historico' : '/mercado') : '/importar'}>
-                      {t(hasOperations ? (summary.valuationComplete ? 'dashboard.viewHistory' : 'dashboard.readyAction') : 'dashboard.emptyAction')}
-                    </Link>
-                  </>
-                )}
-              </div>
-            </div>
+            <ChartPlaceholder summary={summary} history={history} historyError={historyError} />
           )}
         </article>
 
@@ -221,15 +157,54 @@ export function DashboardPage() {
             : t('dashboard.noPerformanceBody')}</p>
           <ul>
             <li><span /> {t('dashboard.worstResult')}: <strong>{performance.worst?.ticker ?? '—'}</strong></li>
-            <li><span /> {t('dashboard.dividends')}: <strong>{summary ? formatCurrency(summary.dividends, currency) : '—'}</strong></li>
-            <li><span /> {t('dashboard.realizedGain')}: <strong>{summary ? formatCurrency(summary.realizedGain, currency) : '—'}</strong></li>
-            <li><span /> {t('dashboard.unrealizedGain')}: <strong>{summary ? formatCurrency(summary.unrealizedGain, currency) : '—'}</strong></li>
+            <li><span /> {t('dashboard.dividends')}: <strong>{money(summary?.dividends)}</strong></li>
+            <li><span /> {t('dashboard.realizedGain')}: <strong>{money(summary?.realizedGain)}</strong></li>
+            <li><span /> {t('dashboard.unrealizedGain')}: <strong>{money(summary?.unrealizedGain)}</strong></li>
           </ul>
         </aside>
       </section>
 
-      {summary && summary.positions.length > 0 && <PortfolioAnalyticsCharts summary={summary} />}
+      {summary && summary.positions.length > 0 && <Suspense fallback={null}><PortfolioAnalyticsCharts summary={summary} /></Suspense>}
       {summary && summary.positions.length > 0 && <PositionsSection summary={summary} />}
+    </div>
+  )
+}
+
+/** Ocupa el espacio del gráfico mientras calcula, si falló el histórico o si aún no hay semanas. */
+function ChartPlaceholder({ summary, history, historyError }: {
+  summary: PortfolioSummary | null
+  history: PortfolioHistory | null
+  historyError: string | null
+}) {
+  const { t } = useTranslation()
+  const hasOperations = Boolean(summary?.operationCount)
+  return (
+    <div className="empty-chart">
+      <div className="empty-chart__grid" />
+      <div className="empty-chart__content">
+        {!summary || (!history && !historyError) ? (
+          <><LoaderCircle className="spin" size={26} /><p>{t('dashboard.calculating')}</p></>
+        ) : historyError ? (
+          <>
+            <span className="empty-chart__icon"><AlertTriangle size={25} /></span>
+            <h3>{t('dashboard.chartUnavailableTitle')}</h3>
+            <p>{historyError}</p>
+            <Link className="secondary-button" to="/historico">{t('dashboard.retryInHistory')}</Link>
+          </>
+        ) : (
+          <>
+            <span className="empty-chart__icon"><PiggyBank size={25} /></span>
+            <h3>{t(hasOperations ? 'dashboard.readyTitle' : 'dashboard.emptyTitle')}</h3>
+            <p>{t(hasOperations ? 'dashboard.readyBody' : 'dashboard.emptyBody', {
+              count: summary.operationCount,
+              positions: summary.openPositionCount,
+            })}</p>
+            <Link className="secondary-button" to={hasOperations ? (summary.valuationComplete ? '/historico' : '/mercado') : '/importar'}>
+              {t(hasOperations ? (summary.valuationComplete ? 'dashboard.viewHistory' : 'dashboard.readyAction') : 'dashboard.emptyAction')}
+            </Link>
+          </>
+        )}
+      </div>
     </div>
   )
 }
@@ -255,6 +230,7 @@ function ValuationAlert({ summary }: { summary: PortfolioSummary }) {
 /** Renderiza las posiciones en tabla para PC y tarjetas para pantallas pequeñas. */
 function PositionsSection({ summary }: { summary: PortfolioSummary }) {
   const { t } = useTranslation()
+  const columns = ['asset', 'sector', 'quantity', 'averageCost', 'lastPrice', 'marketValue', 'gain', 'return']
   return (
     <section className="positions-section">
       <header className="positions-heading">
@@ -263,16 +239,7 @@ function PositionsSection({ summary }: { summary: PortfolioSummary }) {
       </header>
       <div className="positions-table-wrap">
         <table className="positions-table">
-          <thead><tr>
-            <th>{t('dashboard.asset')}</th>
-            <th>{t('dashboard.sector')}</th>
-            <th>{t('dashboard.quantity')}</th>
-            <th>{t('dashboard.averageCost')}</th>
-            <th>{t('dashboard.lastPrice')}</th>
-            <th>{t('dashboard.marketValue')}</th>
-            <th>{t('dashboard.gain')}</th>
-            <th>{t('dashboard.return')}</th>
-          </tr></thead>
+          <thead><tr>{columns.map((column) => <th key={column}>{t(`dashboard.${column}`)}</th>)}</tr></thead>
           <tbody>{summary.positions.map((position) => <PositionRow key={position.ticker} position={position} />)}</tbody>
         </table>
       </div>
@@ -304,13 +271,13 @@ function PositionCard({ position }: { position: PortfolioPosition }) {
     <article className="position-card">
       <div className="position-card__top"><PositionAsset position={position} /></div>
       <div className="position-card__value"><span>{t('dashboard.marketValue')}</span><strong>{moneyOrDash(position.marketValue, position.currency)}</strong></div>
-      <dl>
-        <div><dt>{t('dashboard.quantity')}</dt><dd>{formatQuantity(position.quantity)}</dd></div>
-        <div><dt>{t('dashboard.sector')}</dt><dd>{position.sector}</dd></div>
-        <div><dt>{t('dashboard.averageCost')}</dt><dd>{moneyOrDash(position.averageCost, position.currency)}</dd></div>
-        <div><dt>{t('dashboard.lastPrice')}</dt><dd>{moneyOrDash(position.lastPrice, position.currency)}</dd></div>
-        <div><dt>{t('dashboard.gain')}</dt><dd className={gainClass(position.totalGain)}>{moneyOrDash(position.totalGain, position.currency)}</dd></div>
-      </dl>
+      <Details items={[
+        [t('dashboard.quantity'), formatQuantity(position.quantity)],
+        [t('dashboard.sector'), position.sector],
+        [t('dashboard.averageCost'), moneyOrDash(position.averageCost, position.currency)],
+        [t('dashboard.lastPrice'), moneyOrDash(position.lastPrice, position.currency)],
+        [t('dashboard.gain'), moneyOrDash(position.totalGain, position.currency), gainClass(position.totalGain)],
+      ]} />
     </article>
   )
 }
@@ -321,33 +288,7 @@ function PositionAsset({ position }: { position: PortfolioPosition }) {
     <div className="position-asset">
       <TickerIcon ticker={position.ticker} />
       <span><strong>{position.ticker}</strong><small>{position.name ?? '—'}</small></span>
-      <PositionStatus position={position} />
+      <PositionStatus position={position} closed={position.closed} />
     </div>
   )
-}
-
-/** Selecciona la etiqueta más relevante para el estado de una posición. */
-function PositionStatus({ position }: { position: PortfolioPosition }) {
-  const { t } = useTranslation()
-  const state = !position.calculationComplete
-    ? 'issue'
-    : position.foreignCurrency
-      ? 'foreign'
-      : position.closed
-        ? 'closed'
-        : !position.valued
-          ? 'unpriced'
-          : position.provisionalPrice
-            ? 'provisional'
-            : 'valued'
-  return <span className={`position-status position-status--${state}`}>{t(`dashboard.positionStatus.${state}`)}</span>
-}
-
-function moneyOrDash(value: number | null, currency: string) {
-  return value == null ? '—' : formatCurrency(value, currency)
-}
-
-function gainClass(value: number | null) {
-  if (value == null || value === 0) return ''
-  return value > 0 ? 'positive' : 'negative'
 }

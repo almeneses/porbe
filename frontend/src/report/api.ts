@@ -1,4 +1,4 @@
-import { apiRequest } from '../auth/api'
+import { apiRequest, apiSend } from '../auth/api'
 import type { WeekDay } from '../market/api'
 
 /** Informe persistido y formatos disponibles para descarga. */
@@ -82,48 +82,30 @@ export interface PortfolioReportAiGuidance {
   updatedAt: string | null
 }
 
+type RecipientInput = Pick<WhatsAppRecipient, 'name' | 'phoneNumber' | 'enabled'>
+const guidancePath = (portfolioId: number) => `/api/reports/ai-guidance?portfolioId=${portfolioId}`
+
 export const reportApi = {
-  aiGuidance: (portfolioId: number) => apiRequest<PortfolioReportAiGuidance>(`/api/reports/ai-guidance?portfolioId=${portfolioId}`),
-  saveAiGuidance: (portfolioId: number, text: string) => apiRequest<PortfolioReportAiGuidance>(`/api/reports/ai-guidance?portfolioId=${portfolioId}`, {
-    method: 'PUT', body: JSON.stringify({ text }),
-  }),
-  cancelAiGuidance: (portfolioId: number) => apiRequest<PortfolioReportAiGuidance>(`/api/reports/ai-guidance?portfolioId=${portfolioId}`, { method: 'DELETE' }),
+  aiGuidance: (portfolioId: number) => apiRequest<PortfolioReportAiGuidance>(guidancePath(portfolioId)),
+  saveAiGuidance: (portfolioId: number, text: string) => apiSend<PortfolioReportAiGuidance>('PUT', guidancePath(portfolioId), { text }),
+  cancelAiGuidance: (portfolioId: number) => apiSend<PortfolioReportAiGuidance>('DELETE', guidancePath(portfolioId)),
   list: (portfolioId: number) => apiRequest<PortfolioReport[]>(`/api/reports?portfolioId=${portfolioId}`),
   schedule: () => apiRequest<PortfolioReportSchedule>('/api/reports/schedule'),
   updateSchedule: (schedule: Pick<PortfolioReportSchedule, 'enabled' | 'dayOfWeek' | 'runTime' | 'timezone'>) =>
-    apiRequest<PortfolioReportSchedule>('/api/reports/schedule', {
-      method: 'PUT',
-      body: JSON.stringify(schedule),
-    }),
+    apiSend<PortfolioReportSchedule>('PUT', '/api/reports/schedule', schedule),
   aiInfo: (refresh = false) => apiRequest<PortfolioReportAiSettings>(`/api/reports/ai-info${refresh ? '?refresh=true' : ''}`),
   updateAiInfo: (settings: Pick<PortfolioReportAiSettings, 'enabled' | 'model' | 'effort'>) =>
-    apiRequest<PortfolioReportAiSettings>('/api/reports/ai-info', {
-      method: 'PUT',
-      body: JSON.stringify(settings),
-    }),
+    apiSend<PortfolioReportAiSettings>('PUT', '/api/reports/ai-info', settings),
   whatsAppStatus: () => apiRequest<WhatsAppConnectionStatus>('/api/reports/whatsapp/status'),
-  resetWhatsAppSession: () => apiRequest<WhatsAppConnectionStatus>('/api/reports/whatsapp/session', { method: 'DELETE' }),
+  resetWhatsAppSession: () => apiSend<WhatsAppConnectionStatus>('DELETE', '/api/reports/whatsapp/session'),
   whatsAppRecipients: () => apiRequest<WhatsAppRecipient[]>('/api/reports/whatsapp/recipients'),
-  createWhatsAppRecipient: (recipient: Pick<WhatsAppRecipient, 'name' | 'phoneNumber' | 'enabled'>) =>
-    apiRequest<WhatsAppRecipient>('/api/reports/whatsapp/recipients', {
-      method: 'POST',
-      body: JSON.stringify(recipient),
-    }),
-  updateWhatsAppRecipient: (id: number, recipient: Pick<WhatsAppRecipient, 'name' | 'phoneNumber' | 'enabled'>) =>
-    apiRequest<WhatsAppRecipient>(`/api/reports/whatsapp/recipients/${id}`, {
-      method: 'PUT',
-      body: JSON.stringify(recipient),
-    }),
-  deleteWhatsAppRecipient: (id: number) => apiRequest<void>(`/api/reports/whatsapp/recipients/${id}`, { method: 'DELETE' }),
-  testWhatsAppRecipient: (id: number) => apiRequest<PortfolioReport>(`/api/reports/whatsapp/recipients/${id}/test`, { method: 'POST' }),
-  generate: (portfolioId: number, from: string, to: string) => apiRequest<PortfolioReport>('/api/reports', {
-    method: 'POST',
-    body: JSON.stringify({ portfolioId, from, to }),
-  }),
+  createWhatsAppRecipient: (recipient: RecipientInput) => apiSend<WhatsAppRecipient>('POST', '/api/reports/whatsapp/recipients', recipient),
+  updateWhatsAppRecipient: (id: number, recipient: RecipientInput) =>
+    apiSend<WhatsAppRecipient>('PUT', `/api/reports/whatsapp/recipients/${id}`, recipient),
+  deleteWhatsAppRecipient: (id: number) => apiSend<void>('DELETE', `/api/reports/whatsapp/recipients/${id}`),
+  testWhatsAppRecipient: (id: number) => apiSend<PortfolioReport>('POST', `/api/reports/whatsapp/recipients/${id}/test`),
+  generate: (portfolioId: number, from: string, to: string) => apiSend<PortfolioReport>('POST', '/api/reports', { portfolioId, from, to }),
   imageUrl: (id: number, download = false) => `/api/reports/${id}/image${download ? '?download=true' : ''}`,
   pdfUrl: (id: number) => `/api/reports/${id}/pdf`,
-  sendByWhatsApp: (id: number, recipientId: number) => apiRequest<PortfolioReport>(`/api/reports/${id}/whatsapp`, {
-    method: 'POST',
-    body: JSON.stringify({ recipientId }),
-  }),
+  sendByWhatsApp: (id: number, recipientId: number) => apiSend<PortfolioReport>('POST', `/api/reports/${id}/whatsapp`, { recipientId }),
 }

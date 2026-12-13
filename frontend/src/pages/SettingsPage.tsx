@@ -1,10 +1,13 @@
-import { AlertCircle, BriefcaseBusiness, Clock3, FileText, LoaderCircle, MessageCircleMore, RefreshCw, Save, Send, Sparkles, Trash2 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { BriefcaseBusiness, Clock3, FileText, LoaderCircle, MessageCircleMore, RefreshCw, Save, Send, Sparkles, Trash2 } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
+import { useState } from 'react'
+import type { FormEvent, ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { ApiRequestError } from '../auth/api'
+import { ErrorState, LoadingState, PageHeading } from '../components/ui'
+import { useAction, usePolling, useResource } from '../hooks'
 import { marketDataApi } from '../market/api'
-import type { MarketDataSchedule, WeekDay } from '../market/api'
+import type { WeekDay } from '../market/api'
 import { usePortfolio } from '../portfolio/PortfolioProvider'
 import type { PortfolioDefinition } from '../portfolio/PortfolioProvider'
 import { reportApi } from '../report/api'
@@ -12,125 +15,62 @@ import { AiGuidancePanel } from '../report/AiGuidancePanel'
 import type { PortfolioReportAiSettings, PortfolioReportSchedule, WhatsAppConnectionStatus, WhatsAppRecipient } from '../report/api'
 import { formatDateTime } from '../utils/formatters'
 
+const WEEK_DAYS: WeekDay[] = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY']
+const TIMEZONES = ['America/Bogota', 'America/Lima', 'America/Mexico_City', 'America/New_York', 'Europe/Madrid', 'UTC']
+
 /** Reúne las preferencias operativas que pueden modificarse desde la aplicación. */
 export function SettingsPage() {
   const { t } = useTranslation()
   const { portfolios, updateScheduledReport } = usePortfolio()
-  const [marketSchedule, setMarketSchedule] = useState<MarketDataSchedule | null>(null)
-  const [reportSchedule, setReportSchedule] = useState<PortfolioReportSchedule | null>(null)
-  const [aiSettings, setAiSettings] = useState<PortfolioReportAiSettings | null>(null)
-  const [recipients, setRecipients] = useState<WhatsAppRecipient[] | null>(null)
-  const [whatsAppStatus, setWhatsAppStatus] = useState<WhatsAppConnectionStatus | null>(null)
-  const [resettingWhatsApp, setResettingWhatsApp] = useState(false)
-  const [whatsAppResetError, setWhatsAppResetError] = useState<string | null>(null)
-  const [marketError, setMarketError] = useState<string | null>(null)
-  const [reportError, setReportError] = useState<string | null>(null)
-  const [aiError, setAiError] = useState<string | null>(null)
-  const [recipientError, setRecipientError] = useState<string | null>(null)
+  const marketSchedule = useResource(marketDataApi.schedule, [], t('market.scheduleLoadError'))
+  const reportSchedule = useResource(reportApi.schedule, [], t('settings.reportLoadError'))
+  const aiSettings = useResource(() => reportApi.aiInfo(), [], t('settings.aiLoadError'))
+  const recipients = useResource(reportApi.whatsAppRecipients, [], t('settings.whatsappLoadError'))
+  const reset = useAction()
+  // Durante el borrado de la sesión se pausa el sondeo para no mostrar un estado intermedio.
+  const [whatsAppStatus, setWhatsAppStatus] = usePolling(reportApi.whatsAppStatus, 5000, !reset.busy)
 
-  useEffect(() => {
-    marketDataApi.schedule()
-      .then(setMarketSchedule)
-      .catch((requestError) => setMarketError(requestError instanceof ApiRequestError ? requestError.message : t('market.scheduleLoadError')))
-    reportApi.schedule()
-      .then(setReportSchedule)
-      .catch((requestError) => setReportError(requestError instanceof ApiRequestError ? requestError.message : t('settings.reportLoadError')))
-    reportApi.aiInfo()
-      .then(setAiSettings)
-      .catch((requestError) => setAiError(requestError instanceof ApiRequestError ? requestError.message : t('settings.aiLoadError')))
-    reportApi.whatsAppRecipients()
-      .then(setRecipients)
-      .catch((requestError) => setRecipientError(requestError instanceof ApiRequestError ? requestError.message : t('settings.whatsappLoadError')))
-  }, [t])
-
-  useEffect(() => {
-    if (resettingWhatsApp) return
-    let active = true
-    const refresh = () => {
-      void reportApi.whatsAppStatus().then((status) => {
-        if (active) setWhatsAppStatus(status)
-      }).catch(() => undefined)
-    }
-    refresh()
-    const timer = window.setInterval(refresh, 5000)
-    return () => {
-      active = false
-      window.clearInterval(timer)
-    }
-  }, [resettingWhatsApp])
-
-  async function resetWhatsAppSession() {
+  function resetWhatsAppSession() {
     if (!window.confirm(t('settings.whatsappResetConfirm'))) return
-    setResettingWhatsApp(true)
-    setWhatsAppResetError(null)
     setWhatsAppStatus(null)
-    try {
-      setWhatsAppStatus(await reportApi.resetWhatsAppSession())
-    } catch (requestError) {
-      setWhatsAppResetError(requestError instanceof ApiRequestError ? requestError.message : t('settings.whatsappResetError'))
-    } finally {
-      setResettingWhatsApp(false)
-    }
+    void reset.run(async () => setWhatsAppStatus(await reportApi.resetWhatsAppSession()), t('settings.whatsappResetError'))
   }
 
   return (
     <div className="settings-page page-enter">
-      <header className="page-heading">
-        <div>
-          <span className="eyebrow">{t('settings.eyebrow')}</span>
-          <h1>{t('settings.title')}</h1>
-          <p>{t('settings.subtitle')}</p>
-        </div>
-      </header>
+      <PageHeading section="settings" />
 
-      {reportSchedule && (
+      {reportSchedule.data && (
         <OperationalSummary
-          schedule={reportSchedule}
+          schedule={reportSchedule.data}
           whatsAppStatus={whatsAppStatus}
           selectedPortfolios={portfolios.filter((portfolio) => portfolio.scheduledReportEnabled).length}
         />
       )}
 
-      <section className="settings-section" aria-labelledby="report-settings-title">
-        <header className="settings-section__heading">
-          <span className="eyebrow">{t('settings.automationEyebrow')}</span>
-          <h2 id="report-settings-title">{t('settings.reportTitle')}</h2>
-          <p>{t('settings.reportBody')}</p>
-        </header>
-
-        {!reportSchedule && !reportError && <LoadingSettings />}
-        {reportError && <SettingsError message={reportError} />}
+      <SettingsSection id="report-settings-title" eyebrow="automationEyebrow" title="reportTitle" body="reportBody">
+        <Loadable resource={reportSchedule} />
         <PortfolioReportSelection portfolios={portfolios} onUpdate={updateScheduledReport} />
-        {reportSchedule && (
+        {reportSchedule.data && (
           <SchedulePanel
-            schedule={reportSchedule}
+            schedule={reportSchedule.data}
             title={t('settings.reportScheduleTitle')}
             body={t('settings.reportScheduleBody')}
             timezoneEditable
             savedMessage={t('settings.reportSaved')}
             errorMessage={t('settings.reportSaveError')}
             onSave={reportApi.updateSchedule}
-            onSaved={setReportSchedule}
+            onSaved={reportSchedule.setData}
           />
         )}
-        {!aiSettings && !aiError && <LoadingSettings />}
-        {aiError && <SettingsError message={aiError} />}
-        {aiSettings && <AiSettingsPanel settings={aiSettings} onSaved={setAiSettings} />}
+        <Loadable resource={aiSettings} />
+        {aiSettings.data && <AiSettingsPanel settings={aiSettings.data} onSaved={aiSettings.setData} />}
         <AiGuidancePanel portfolios={portfolios} />
-      </section>
+      </SettingsSection>
 
-      <section className="settings-section" aria-labelledby="whatsapp-settings-title">
-        <header className="settings-section__heading">
-          <span className="eyebrow">{t('settings.deliveryEyebrow')}</span>
-          <h2 id="whatsapp-settings-title">{t('settings.whatsappTitle')}</h2>
-          <p>{t('settings.whatsappBody')}</p>
-        </header>
+      <SettingsSection id="whatsapp-settings-title" eyebrow="deliveryEyebrow" title="whatsappTitle" body="whatsappBody">
         <div className="whatsapp-settings-card">
-          <div className="whatsapp-settings-card__heading">
-            <span><MessageCircleMore size={21} /></span>
-            <div><h3>{t('reports.qrTitle')}</h3><p>{t('settings.whatsappResetHelp')}</p></div>
-            <strong className={whatsAppStatus?.ready ? 'is-ready' : ''}>{t(`reports.whatsappState.${whatsAppStatus?.state ?? 'STARTING'}`)}</strong>
-          </div>
+          <WhatsAppCardHeading title={t('reports.qrTitle')} help={t('settings.whatsappResetHelp')} status={whatsAppStatus} />
           <p role="status">{whatsAppStatus?.message}</p>
           {whatsAppStatus?.accountLabel && <p>{t('reports.connectedAccount', { account: whatsAppStatus.accountLabel })}</p>}
           {whatsAppStatus?.state === 'QR_REQUIRED' && whatsAppStatus.qrDataUrl && (
@@ -139,38 +79,67 @@ export function SettingsPage() {
               <p>{t('reports.qrInstructions')}</p>
             </div>
           )}
-          <button className="danger-button" type="button" onClick={resetWhatsAppSession} disabled={resettingWhatsApp || !whatsAppStatus || ['DISABLED', 'UNAVAILABLE', 'STARTING', 'AUTHENTICATING'].includes(whatsAppStatus.state)}>
-            {resettingWhatsApp ? <LoaderCircle className="spin" size={16} /> : <Trash2 size={16} />}
-            {t(resettingWhatsApp ? 'settings.whatsappResetting' : 'settings.whatsappReset')}
+          <button className="danger-button" type="button" onClick={resetWhatsAppSession} disabled={reset.busy || !whatsAppStatus || ['DISABLED', 'UNAVAILABLE', 'STARTING', 'AUTHENTICATING'].includes(whatsAppStatus.state)}>
+            {reset.busy ? <LoaderCircle className="spin" size={16} /> : <Trash2 size={16} />}
+            {t(reset.busy ? 'settings.whatsappResetting' : 'settings.whatsappReset')}
           </button>
-          {whatsAppResetError && <SettingsError message={whatsAppResetError} />}
+          {reset.error && <ErrorState message={reset.error} />}
         </div>
-        {!recipients && !recipientError && <LoadingSettings />}
-        {recipientError && <SettingsError message={recipientError} />}
-        {recipients && <WhatsAppRecipientsPanel recipients={recipients} status={whatsAppStatus} onChange={setRecipients} />}
-      </section>
+        <Loadable resource={recipients} />
+        {recipients.data && <WhatsAppRecipientsPanel recipients={recipients.data} status={whatsAppStatus} onChange={recipients.setData} />}
+      </SettingsSection>
 
-      <section className="settings-section" aria-labelledby="market-settings-title">
-        <header className="settings-section__heading">
-          <span className="eyebrow">{t('settings.automationEyebrow')}</span>
-          <h2 id="market-settings-title">{t('settings.marketTitle')}</h2>
-          <p>{t('settings.marketBody')}</p>
-        </header>
-
-        {!marketSchedule && !marketError && <LoadingSettings />}
-        {marketError && <SettingsError message={marketError} />}
-        {marketSchedule && (
+      <SettingsSection id="market-settings-title" eyebrow="automationEyebrow" title="marketTitle" body="marketBody">
+        <Loadable resource={marketSchedule} />
+        {marketSchedule.data && (
           <SchedulePanel
-            schedule={marketSchedule}
+            schedule={marketSchedule.data}
             title={t('market.scheduleTitle')}
             body={t('market.scheduleBody')}
             savedMessage={t('market.scheduleSaved')}
             errorMessage={t('market.scheduleSaveError')}
             onSave={({ enabled, dayOfWeek, runTime }) => marketDataApi.updateSchedule({ enabled, dayOfWeek, runTime })}
-            onSaved={setMarketSchedule}
+            onSaved={marketSchedule.setData}
           />
         )}
-      </section>
+      </SettingsSection>
+    </div>
+  )
+}
+
+/** Sección de configuración con su encabezado traducido desde `settings.*`. */
+function SettingsSection({ id, eyebrow, title, body, children }: { id: string; eyebrow: string; title: string; body: string; children: ReactNode }) {
+  const { t } = useTranslation()
+  return (
+    <section className="settings-section" aria-labelledby={id}>
+      <header className="settings-section__heading">
+        <span className="eyebrow">{t(`settings.${eyebrow}`)}</span>
+        <h2 id={id}>{t(`settings.${title}`)}</h2>
+        <p>{t(`settings.${body}`)}</p>
+      </header>
+      {children}
+    </section>
+  )
+}
+
+/** Muestra la carga o el error de una preferencia; el panel con datos lo pinta quien la usa. */
+function Loadable({ resource }: { resource: { data: unknown; error: string | null } }) {
+  const { t } = useTranslation()
+  if (resource.error) return <ErrorState message={resource.error} />
+  return resource.data ? null : <LoadingState label={t('settings.loading')} />
+}
+
+function CardIntro({ icon: Icon, title, body }: { icon: LucideIcon; title: string; body: string }) {
+  return <div className="market-schedule-card__intro"><span><Icon size={20} /></span><div><h3>{title}</h3><p>{body}</p></div></div>
+}
+
+function WhatsAppCardHeading({ title, help, status }: { title: string; help: string; status: WhatsAppConnectionStatus | null }) {
+  const { t } = useTranslation()
+  return (
+    <div className="whatsapp-settings-card__heading">
+      <span><MessageCircleMore size={21} /></span>
+      <div><h3>{title}</h3><p>{help}</p></div>
+      <strong className={status?.ready ? 'is-ready' : ''}>{t(`reports.whatsappState.${status?.state ?? 'STARTING'}`)}</strong>
     </div>
   )
 }
@@ -212,32 +181,26 @@ function PortfolioReportSelection({
 }) {
   const { t } = useTranslation()
   const [workingId, setWorkingId] = useState<number | null>(null)
-  const [message, setMessage] = useState<string | null>(null)
+  const toggle = useAction()
 
-  async function toggle(portfolio: PortfolioDefinition) {
+  function update(portfolio: PortfolioDefinition) {
     setWorkingId(portfolio.id)
-    setMessage(null)
-    try {
-      await onUpdate(portfolio.id, !portfolio.scheduledReportEnabled)
-    } catch (requestError) {
-      setMessage(requestError instanceof ApiRequestError ? requestError.message : t('settings.portfolioSaveError'))
-    } finally {
-      setWorkingId(null)
-    }
+    void toggle.run(() => onUpdate(portfolio.id, !portfolio.scheduledReportEnabled).then(() => undefined), t('settings.portfolioSaveError'))
+      .finally(() => setWorkingId(null))
   }
 
   return (
     <div className="portfolio-report-settings">
-      <div className="market-schedule-card__intro"><span><BriefcaseBusiness size={20} /></span><div><h3>{t('settings.portfoliosTitle')}</h3><p>{t('settings.portfoliosBody')}</p></div></div>
+      <CardIntro icon={BriefcaseBusiness} title={t('settings.portfoliosTitle')} body={t('settings.portfoliosBody')} />
       <div className="portfolio-report-settings__list">
         {portfolios.map((portfolio) => (
           <label className="schedule-switch" key={portfolio.id}>
-            <input type="checkbox" checked={portfolio.scheduledReportEnabled} disabled={workingId === portfolio.id} onChange={() => void toggle(portfolio)} />
+            <input type="checkbox" checked={portfolio.scheduledReportEnabled} disabled={workingId === portfolio.id} onChange={() => update(portfolio)} />
             <span>{portfolio.name}</span>
           </label>
         ))}
       </div>
-      {message && <strong className="settings-feedback" role="alert">{message}</strong>}
+      {toggle.error && <strong className="settings-feedback" role="alert">{toggle.error}</strong>}
     </div>
   )
 }
@@ -254,39 +217,27 @@ function WhatsAppRecipientsPanel({
   const { t } = useTranslation()
   const [name, setName] = useState('')
   const [phoneNumber, setPhoneNumber] = useState('')
-  const [adding, setAdding] = useState(false)
-  const [message, setMessage] = useState<string | null>(null)
+  const add = useAction()
 
-  async function add(event: React.FormEvent<HTMLFormElement>) {
+  function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    setAdding(true)
-    setMessage(null)
-    try {
+    void add.run(async () => {
       const created = await reportApi.createWhatsAppRecipient({ name, phoneNumber, enabled: true })
       onChange(sortRecipients([...recipients, created]))
       setName('')
       setPhoneNumber('')
-      setMessage(t('settings.whatsappCreated'))
-    } catch (requestError) {
-      setMessage(requestError instanceof ApiRequestError ? requestError.message : t('settings.whatsappSaveError'))
-    } finally {
-      setAdding(false)
-    }
+      return t('settings.whatsappCreated')
+    }, t('settings.whatsappSaveError'))
   }
 
   return (
     <div className="whatsapp-settings-card">
-      <div className="whatsapp-settings-card__heading">
-        <span><MessageCircleMore size={21} /></span>
-        <div><h3>{t('settings.whatsappRecipients')}</h3><p>{t('settings.whatsappTestHelp')}</p></div>
-        <strong className={status?.ready ? 'is-ready' : ''}>{t(`reports.whatsappState.${status?.state ?? 'STARTING'}`)}</strong>
-      </div>
-      <form className="whatsapp-recipient-add" aria-label={t('settings.whatsappAdd')} onSubmit={add}>
-        <label><span>{t('settings.recipientName')}</span><input value={name} onChange={(event) => setName(event.target.value)} required maxLength={80} /></label>
-        <label><span>{t('settings.recipientNumber')}</span><input type="tel" inputMode="tel" placeholder="573001234567" value={phoneNumber} onChange={(event) => setPhoneNumber(event.target.value)} required maxLength={30} /></label>
-        <button className="secondary-button" type="submit" disabled={adding}>{adding ? <LoaderCircle className="spin" size={16} /> : <MessageCircleMore size={16} />}{t('settings.whatsappAdd')}</button>
+      <WhatsAppCardHeading title={t('settings.whatsappRecipients')} help={t('settings.whatsappTestHelp')} status={status} />
+      <form className="whatsapp-recipient-add" aria-label={t('settings.whatsappAdd')} onSubmit={submit}>
+        <RecipientFields name={name} phoneNumber={phoneNumber} placeholder="573001234567" onName={setName} onPhoneNumber={setPhoneNumber} />
+        <button className="secondary-button" type="submit" disabled={add.busy}>{add.busy ? <LoaderCircle className="spin" size={16} /> : <MessageCircleMore size={16} />}{t('settings.whatsappAdd')}</button>
       </form>
-      {message && <strong className="settings-feedback">{message}</strong>}
+      {add.message && <strong className="settings-feedback">{add.message}</strong>}
       <div className="whatsapp-recipient-list">
         {!recipients.length && <p className="whatsapp-recipient-empty">{t('settings.whatsappEmpty')}</p>}
         {recipients.map((recipient) => (
@@ -301,6 +252,20 @@ function WhatsAppRecipientsPanel({
       </div>
     </div>
   )
+}
+
+function RecipientFields({ name, phoneNumber, placeholder, onName, onPhoneNumber }: {
+  name: string
+  phoneNumber: string
+  placeholder?: string
+  onName: (value: string) => void
+  onPhoneNumber: (value: string) => void
+}) {
+  const { t } = useTranslation()
+  return <>
+    <label><span>{t('settings.recipientName')}</span><input value={name} onChange={(event) => onName(event.target.value)} required maxLength={80} /></label>
+    <label><span>{t('settings.recipientNumber')}</span><input type="tel" inputMode="tel" placeholder={placeholder} value={phoneNumber} onChange={(event) => onPhoneNumber(event.target.value)} required maxLength={30} /></label>
+  </>
 }
 
 function WhatsAppRecipientRow({
@@ -318,60 +283,42 @@ function WhatsAppRecipientRow({
   const [name, setName] = useState(recipient.name)
   const [phoneNumber, setPhoneNumber] = useState(recipient.phoneNumber)
   const [enabled, setEnabled] = useState(recipient.enabled)
-  const [working, setWorking] = useState(false)
-  const [message, setMessage] = useState<string | null>(null)
+  const action = useAction()
 
-  async function save(event: React.FormEvent<HTMLFormElement>) {
+  function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    setWorking(true)
-    setMessage(null)
-    try {
+    void action.run(async () => {
       onUpdated(await reportApi.updateWhatsAppRecipient(recipient.id, { name, phoneNumber, enabled }))
-      setMessage(t('settings.whatsappSaved'))
-    } catch (requestError) {
-      setMessage(requestError instanceof ApiRequestError ? requestError.message : t('settings.whatsappSaveError'))
-    } finally {
-      setWorking(false)
-    }
+      return t('settings.whatsappSaved')
+    }, t('settings.whatsappSaveError'))
   }
 
-  async function test() {
+  function test() {
     if (!window.confirm(t('settings.whatsappTestConfirm', { recipient: name }))) return
-    setWorking(true)
-    setMessage(null)
-    try {
+    void action.run(async () => {
       await reportApi.testWhatsAppRecipient(recipient.id)
-      setMessage(t('settings.whatsappTestSent'))
-    } catch (requestError) {
-      setMessage(requestError instanceof ApiRequestError ? requestError.message : t('settings.whatsappTestError'))
-    } finally {
-      setWorking(false)
-    }
+      return t('settings.whatsappTestSent')
+    }, t('settings.whatsappTestError'))
   }
 
-  async function remove() {
+  function remove() {
     if (!window.confirm(t('settings.whatsappDeleteConfirm', { recipient: name }))) return
-    setWorking(true)
-    try {
+    void action.run(async () => {
       await reportApi.deleteWhatsAppRecipient(recipient.id)
       onDeleted()
-    } catch (requestError) {
-      setMessage(requestError instanceof ApiRequestError ? requestError.message : t('settings.whatsappDeleteError'))
-      setWorking(false)
-    }
+    }, t('settings.whatsappDeleteError'))
   }
 
   return (
     <form className="whatsapp-recipient-row" aria-label={recipient.name} onSubmit={save}>
-      <label><span>{t('settings.recipientName')}</span><input value={name} onChange={(event) => setName(event.target.value)} required maxLength={80} /></label>
-      <label><span>{t('settings.recipientNumber')}</span><input type="tel" inputMode="tel" value={phoneNumber} onChange={(event) => setPhoneNumber(event.target.value)} required maxLength={30} /></label>
+      <RecipientFields name={name} phoneNumber={phoneNumber} onName={setName} onPhoneNumber={setPhoneNumber} />
       <label className="schedule-switch"><input type="checkbox" checked={enabled} onChange={(event) => setEnabled(event.target.checked)} /><span>{t(enabled ? 'settings.recipientEnabled' : 'settings.recipientDisabled')}</span></label>
       <div className="whatsapp-recipient-actions">
-        <button className="quiet-button" type="submit" disabled={working}><Save size={15} />{t('settings.recipientSave')}</button>
-        <button className="quiet-button" type="button" disabled={working || !ready || !enabled} onClick={test}><Send size={15} />{t('settings.recipientTest')}</button>
-        <button className="danger-button" type="button" disabled={working} onClick={remove} aria-label={t('settings.recipientDelete')}><Trash2 size={15} /></button>
+        <button className="quiet-button" type="submit" disabled={action.busy}><Save size={15} />{t('settings.recipientSave')}</button>
+        <button className="quiet-button" type="button" disabled={action.busy || !ready || !enabled} onClick={test}><Send size={15} />{t('settings.recipientTest')}</button>
+        <button className="danger-button" type="button" disabled={action.busy} onClick={remove} aria-label={t('settings.recipientDelete')}><Trash2 size={15} /></button>
       </div>
-      {message && <strong className="settings-feedback">{message}</strong>}
+      {action.message && <strong className="settings-feedback">{action.message}</strong>}
     </form>
   )
 }
@@ -391,27 +338,18 @@ function AiSettingsPanel({
   const [enabled, setEnabled] = useState(settings.enabled)
   const [model, setModel] = useState(settings.model)
   const [effort, setEffort] = useState(settings.effort)
-  const [saving, setSaving] = useState(false)
-  const [refreshing, setRefreshing] = useState(false)
-  const [message, setMessage] = useState<string | null>(null)
+  const action = useAction<'save' | 'refresh'>()
   const selectedModel = settings.models.find((option) => option.model === model)
   const efforts = selectedModel?.efforts.length ? selectedModel.efforts : [effort]
+  const refreshing = action.pending === 'refresh'
 
-  async function refreshModels() {
-    setRefreshing(true)
-    setMessage(null)
-    try {
-      const updated = await reportApi.aiInfo(true)
-      if (updated.catalogAvailable) {
-        onSaved({ ...settings, models: updated.models, catalogAvailable: true })
-      }
-      setMessage(t(updated.catalogAvailable ? 'settings.aiModelsUpdated' : 'settings.aiModelsUpdateError'))
-    } catch (requestError) {
-      setMessage(requestError instanceof ApiRequestError ? requestError.message : t('settings.aiModelsUpdateError'))
-    } finally {
-      setRefreshing(false)
+  const refreshModels = () => action.run(async () => {
+    const updated = await reportApi.aiInfo(true)
+    if (updated.catalogAvailable) {
+      onSaved({ ...settings, models: updated.models, catalogAvailable: true })
     }
-  }
+    return t(updated.catalogAvailable ? 'settings.aiModelsUpdated' : 'settings.aiModelsUpdateError')
+  }, t('settings.aiModelsUpdateError'), 'refresh')
 
   function selectModel(value: string) {
     const option = settings.models.find((candidate) => candidate.model === value)
@@ -421,49 +359,33 @@ function AiSettingsPanel({
     }
   }
 
-  async function save(event: React.FormEvent<HTMLFormElement>) {
+  function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    setSaving(true)
-    setMessage(null)
-    try {
-      const updated = await reportApi.updateAiInfo({ enabled, model, effort })
-      onSaved(updated)
-      setMessage(t('settings.aiSaved'))
-    } catch (requestError) {
-      setMessage(requestError instanceof ApiRequestError ? requestError.message : t('settings.aiSaveError'))
-    } finally {
-      setSaving(false)
-    }
+    void action.run(async () => {
+      onSaved(await reportApi.updateAiInfo({ enabled, model, effort }))
+      return t('settings.aiSaved')
+    }, t('settings.aiSaveError'), 'save')
   }
 
   return (
     <div className="market-schedule-card ai-settings-card">
-      <div className="market-schedule-card__intro"><span><Sparkles size={20} /></span><div><h3>{t('settings.aiTitle')}</h3><p>{t('settings.aiBody')}</p></div></div>
+      <CardIntro icon={Sparkles} title={t('settings.aiTitle')} body={t('settings.aiBody')} />
       <form aria-label={t('settings.aiTitle')} onSubmit={save}>
         <label className="schedule-switch"><input type="checkbox" checked={enabled} onChange={(event) => setEnabled(event.target.checked)} /><span>{t(enabled ? 'settings.aiEnabled' : 'settings.aiDisabled')}</span></label>
         <label><span>{t('settings.aiModel')}</span><select value={model} onChange={(event) => selectModel(event.target.value)} disabled={!enabled}>{!selectedModel && <option value={model}>{model}</option>}{settings.models.map((option) => <option key={option.model} value={option.model}>{option.name}</option>)}</select></label>
         <label><span>{t('settings.aiEffort')}</span><select value={effort} onChange={(event) => setEffort(event.target.value)} disabled={!enabled}>{!efforts.includes(effort) && <option value={effort}>{t(`settings.efforts.${effort}`)}</option>}{efforts.map((value) => <option key={value} value={value}>{t(`settings.efforts.${value}`)}</option>)}</select></label>
-        <button className="secondary-button" type="submit" disabled={saving || refreshing}>{saving ? <LoaderCircle className="spin" size={16} /> : <Save size={16} />}{t('settings.aiSave')}</button>
+        <button className="secondary-button" type="submit" disabled={action.busy}>{action.pending === 'save' ? <LoaderCircle className="spin" size={16} /> : <Save size={16} />}{t('settings.aiSave')}</button>
       </form>
       <div className="market-schedule-card__status">
-        <button className="quiet-button" type="button" onClick={refreshModels} disabled={saving || refreshing}>
+        <button className="quiet-button" type="button" onClick={refreshModels} disabled={action.busy}>
           {refreshing ? <LoaderCircle className="spin" size={16} /> : <RefreshCw size={16} />}
           {t(refreshing ? 'settings.aiModelsUpdating' : 'settings.aiModelsUpdate')}
         </button>
         <span>{t(settings.catalogAvailable ? 'settings.aiCatalogAvailable' : 'settings.aiCatalogUnavailable')}</span>
-        {message && <strong role="status">{message}</strong>}
+        {action.message && <strong role="status">{action.message}</strong>}
       </div>
     </div>
   )
-}
-
-function LoadingSettings() {
-  const { t } = useTranslation()
-  return <div className="page-state"><LoaderCircle className="spin" size={25} /><span>{t('settings.loading')}</span></div>
-}
-
-function SettingsError({ message }: { message: string }) {
-  return <div className="page-state page-state--error"><AlertCircle size={28} /><strong>{message}</strong></div>
 }
 
 interface ScheduleForm {
@@ -504,39 +426,31 @@ function SchedulePanel<T extends EditableSchedule>({
   const [dayOfWeek, setDayOfWeek] = useState<WeekDay>(schedule.dayOfWeek)
   const [runTime, setRunTime] = useState(schedule.runTime.slice(0, 5))
   const [timezone, setTimezone] = useState(schedule.timezone)
-  const [saving, setSaving] = useState(false)
-  const [message, setMessage] = useState<string | null>(null)
+  const save = useAction()
 
-  async function saveSchedule(event: React.FormEvent<HTMLFormElement>) {
+  function saveSchedule(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    setSaving(true)
-    setMessage(null)
-    try {
-      const updated = await onSave({ enabled, dayOfWeek, runTime, timezone })
-      onSaved(updated)
-      setMessage(savedMessage)
-    } catch (requestError) {
-      setMessage(requestError instanceof ApiRequestError ? requestError.message : errorMessage)
-    } finally {
-      setSaving(false)
-    }
+    void save.run(async () => {
+      onSaved(await onSave({ enabled, dayOfWeek, runTime, timezone }))
+      return savedMessage
+    }, errorMessage)
   }
 
   return (
     <div className={`market-schedule-card${timezoneEditable ? ' report-settings-card' : ''}`}>
-      <div className="market-schedule-card__intro"><span><Clock3 size={20} /></span><div><h3>{title}</h3><p>{body}</p></div></div>
+      <CardIntro icon={Clock3} title={title} body={body} />
       <form onSubmit={saveSchedule}>
         <label className="schedule-switch"><input type="checkbox" checked={enabled} onChange={(event) => setEnabled(event.target.checked)} /><span>{t(enabled ? 'market.scheduleEnabled' : 'market.scheduleDisabled')}</span></label>
-        <label><span>{t('market.scheduleDay')}</span><select value={dayOfWeek} onChange={(event) => setDayOfWeek(event.target.value as WeekDay)}>{(['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'] as WeekDay[]).map((day) => <option key={day} value={day}>{t(`market.days.${day}`)}</option>)}</select></label>
+        <label><span>{t('market.scheduleDay')}</span><select value={dayOfWeek} onChange={(event) => setDayOfWeek(event.target.value as WeekDay)}>{WEEK_DAYS.map((day) => <option key={day} value={day}>{t(`market.days.${day}`)}</option>)}</select></label>
         <label><span>{t('market.scheduleTime')}</span><input type="time" value={runTime} onChange={(event) => setRunTime(event.target.value)} required /></label>
-        {timezoneEditable && <label className="schedule-timezone"><span>{t('settings.timezone')}</span><input list="report-timezones" value={timezone} onChange={(event) => setTimezone(event.target.value)} required /><datalist id="report-timezones"><option value="America/Bogota" /><option value="America/Lima" /><option value="America/Mexico_City" /><option value="America/New_York" /><option value="Europe/Madrid" /><option value="UTC" /></datalist></label>}
-        <button className="secondary-button" type="submit" disabled={saving}>{saving ? <LoaderCircle className="spin" size={16} /> : <Save size={16} />}{t('market.saveSchedule')}</button>
+        {timezoneEditable && <label className="schedule-timezone"><span>{t('settings.timezone')}</span><input list="report-timezones" value={timezone} onChange={(event) => setTimezone(event.target.value)} required /><datalist id="report-timezones">{TIMEZONES.map((zone) => <option key={zone} value={zone} />)}</datalist></label>}
+        <button className="secondary-button" type="submit" disabled={save.busy}>{save.busy ? <LoaderCircle className="spin" size={16} /> : <Save size={16} />}{t('market.saveSchedule')}</button>
       </form>
       <div className="market-schedule-card__status">
         <span>{t('market.scheduleTimezone', { timezone: schedule.timezone })}</span>
         <span>{schedule.nextRunAt ? t('market.nextRun', { date: formatDateTime(schedule.nextRunAt, schedule.timezone) }) : t('market.noNextRun')}</span>
         {schedule.lastRunAt && <span>{t('market.lastRun', { date: formatDateTime(schedule.lastRunAt, schedule.timezone), status: t(`market.runStatus.${schedule.lastRunStatus}`) })}</span>}
-        {message && <strong>{message}</strong>}
+        {save.message && <strong>{save.message}</strong>}
       </div>
     </div>
   )

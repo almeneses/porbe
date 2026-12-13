@@ -1,9 +1,9 @@
-import { AlertCircle, CheckCircle2, LoaderCircle, Lock, Pencil, PiggyBank, Plus, Trash2, Wallet } from 'lucide-react'
-import { useEffect, useState } from 'react'
-import { createPortal } from 'react-dom'
+import { CheckCircle2, Lock, Pencil, PiggyBank, Plus, Trash2, Wallet } from 'lucide-react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ApiRequestError } from '../auth/api'
 import { PocketFormDialog } from '../components/PocketFormDialog'
+import { ConfirmDialog, EmptyState, ErrorAlert, LoadingState, PageHeading } from '../components/ui'
+import { useAction, useResource } from '../hooks'
 import { pocketApi } from '../pocket/api'
 import type { Pocket } from '../pocket/api'
 import { usePortfolio } from '../portfolio/PortfolioProvider'
@@ -15,100 +15,63 @@ type Confirmation = { kind: 'close' | 'delete'; pocket: Pocket }
 export function PocketsPage() {
   const { t } = useTranslation()
   const { activePortfolio } = usePortfolio()
-  const [pockets, setPockets] = useState<Pocket[] | null>(null)
+  const baseCurrency = activePortfolio.baseCurrency
   const [editing, setEditing] = useState<Pocket | 'new' | null>(null)
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [reload, setReload] = useState(0)
+  const { data: pockets, error: loadError, reload } = useResource(() => pocketApi.list(activePortfolio.id), [activePortfolio.id], t('pockets.loadError'))
+  const action = useAction()
+  const error = action.error ?? loadError
 
-  useEffect(() => {
-    let active = true
-    setError(null)
-    pocketApi.list(activePortfolio.id)
-      .then((items) => { if (active) setPockets(items) })
-      .catch((requestError) => {
-        if (active) setError(requestError instanceof ApiRequestError ? requestError.message : t('pockets.loadError'))
-      })
-    return () => { active = false }
-  }, [activePortfolio.id, reload, t])
-
-  const refresh = () => setReload((value) => value + 1)
-
-  const confirmAction = async () => {
-    if (!confirmation) return
-    setBusy(true)
-    setError(null)
-    try {
-      if (confirmation.kind === 'close') {
-        await pocketApi.close(activePortfolio.id, confirmation.pocket.id)
-      } else {
-        await pocketApi.remove(activePortfolio.id, confirmation.pocket.id)
-      }
-      setConfirmation(null)
-      refresh()
-    } catch (requestError) {
-      setError(requestError instanceof ApiRequestError ? requestError.message : t('pockets.actionError'))
-    } finally {
-      setBusy(false)
-    }
-  }
+  const confirmAction = ({ kind, pocket }: Confirmation) => action.run(async () => {
+    await (kind === 'close' ? pocketApi.close(activePortfolio.id, pocket.id) : pocketApi.remove(activePortfolio.id, pocket.id))
+    setConfirmation(null)
+    void reload()
+  }, t('pockets.actionError'))
 
   const openPockets = pockets?.filter((pocket) => pocket.status !== 'CLOSED')
   const totalBalance = openPockets?.reduce((sum, pocket) => sum + (pocket.balanceBase ?? 0), 0) ?? 0
   const totalYield = openPockets?.reduce((sum, pocket) => sum + (pocket.accruedYieldBase ?? 0), 0) ?? 0
   const missingFx = openPockets?.some((pocket) => pocket.balanceBase == null) ?? false
+  /** Equivalente en la moneda del portafolio, solo para bolsillos en otra moneda. */
+  const baseNote = (pocket: Pocket, value: number | null) => pocket.currency !== baseCurrency && value != null
+    && <small className="block-note">{money(value, baseCurrency)}</small>
 
   return (
     <div className="operations-page page-enter">
-      <header className="page-heading operations-heading">
-        <div>
-          <span className="eyebrow">{t('pockets.eyebrow')}</span>
-          <h1>{t('pockets.title')}</h1>
-          <p>{t('pockets.subtitle')}</p>
-        </div>
+      <PageHeading section="pockets" className="operations-heading">
         <div className="operations-heading__actions">
           <button className="secondary-button" type="button" onClick={() => setEditing('new')}>
             <Plus size={16} /> {t('pockets.add')}
           </button>
         </div>
-      </header>
+      </PageHeading>
 
-      {error && <div className="inline-alert inline-alert--error"><AlertCircle size={19} /><strong>{error}</strong></div>}
-      {!pockets && !error && <div className="page-state"><LoaderCircle className="spin" size={25} /><span>{t('pockets.loading')}</span></div>}
+      {error && <ErrorAlert message={error} />}
+      {!pockets && !error && <LoadingState label={t('pockets.loading')} />}
 
       {pockets && (
         <section className="operations-book">
           <div className="operations-summary">
             <span>{t('pockets.totalBalance')}</span>
-            <strong>{money(totalBalance, activePortfolio.baseCurrency)}</strong>
-            <small>{t('pockets.totalYield', { amount: money(totalYield, activePortfolio.baseCurrency) })}</small>
+            <strong>{money(totalBalance, baseCurrency)}</strong>
+            <small>{t('pockets.totalYield', { amount: money(totalYield, baseCurrency) })}</small>
             {missingFx && <small>{t('pockets.missingFx')}</small>}
           </div>
 
           {pockets.length === 0 ? (
-            <div className="operations-empty">
-              <span><PiggyBank size={27} /></span>
-              <h2>{t('pockets.emptyTitle')}</h2>
-              <p>{t('pockets.emptyBody')}</p>
+            <EmptyState icon={PiggyBank} title={t('pockets.emptyTitle')} body={t('pockets.emptyBody')}>
               <div className="empty-actions">
                 <button className="secondary-button" type="button" onClick={() => setEditing('new')}>
                   {t('pockets.add')} <Plus size={16} />
                 </button>
               </div>
-            </div>
+            </EmptyState>
           ) : (
             <div className="operations-table-wrap scrollable-table">
               <table className="operations-table">
                 <thead>
                   <tr>
-                    <th>{t('pockets.table.name')}</th>
-                    <th>{t('pockets.table.principal')}</th>
-                    <th>{t('pockets.table.rate')}</th>
-                    <th>{t('pockets.table.dates')}</th>
-                    <th>{t('pockets.table.status')}</th>
-                    <th>{t('pockets.table.yield')}</th>
-                    <th>{t('pockets.table.balance')}</th>
+                    {['name', 'principal', 'rate', 'dates', 'status', 'yield', 'balance'].map((column) => <th key={column}>{t(`pockets.table.${column}`)}</th>)}
                     <th />
                   </tr>
                 </thead>
@@ -139,15 +102,13 @@ export function PocketsPage() {
                       <td><StatusBadge status={pocket.status} /></td>
                       <td className="numeric-cell">
                         <strong className="positive">+ {money(pocket.accruedYield, pocket.currency)}</strong>
-                        {pocket.currency !== activePortfolio.baseCurrency && pocket.accruedYieldBase != null
-                          && <small className="block-note">{money(pocket.accruedYieldBase, activePortfolio.baseCurrency)}</small>}
+                        {baseNote(pocket, pocket.accruedYieldBase)}
                         {pocket.status === 'ACTIVE' && pocket.dailyYield > 0
                           && <small className="block-note">{t('pockets.daily', { amount: money(pocket.dailyYield, pocket.currency) })}</small>}
                       </td>
                       <td className="numeric-cell">
                         <strong>{money(pocket.balance, pocket.currency)}</strong>
-                        {pocket.currency !== activePortfolio.baseCurrency && pocket.balanceBase != null
-                          && <small className="block-note">{money(pocket.balanceBase, activePortfolio.baseCurrency)}</small>}
+                        {baseNote(pocket, pocket.balanceBase)}
                       </td>
                       <td>
                         <div className="row-actions">
@@ -180,15 +141,21 @@ export function PocketsPage() {
           portfolioId={activePortfolio.id}
           pocket={editing === 'new' ? null : editing}
           onClose={() => setEditing(null)}
-          onSaved={() => { setEditing(null); refresh() }}
+          onSaved={() => { setEditing(null); void reload() }}
         />
       )}
+      {/* El texto de borrado advierte que también se eliminan los rendimientos del bolsillo. */}
       {confirmation && (
         <ConfirmDialog
-          confirmation={confirmation}
-          busy={busy}
+          icon={confirmation.kind === 'close' ? Lock : Trash2}
+          danger={confirmation.kind === 'delete'}
+          title={t(confirmation.kind === 'close' ? 'pockets.confirmCloseTitle' : 'pockets.confirmDeleteTitle')}
+          body={t(confirmation.kind === 'close' ? 'pockets.confirmCloseBody' : 'pockets.confirmDeleteBody', { name: confirmation.pocket.name })}
+          confirmLabel={t(confirmation.kind === 'close' ? 'pockets.close' : 'pockets.delete')}
+          cancelLabel={t('pockets.cancel')}
+          busy={action.busy}
           onCancel={() => setConfirmation(null)}
-          onConfirm={confirmAction}
+          onConfirm={() => void confirmAction(confirmation)}
         />
       )}
     </div>
@@ -202,33 +169,6 @@ function StatusBadge({ status }: { status: Pocket['status'] }) {
       {status === 'CLOSED' ? <Lock size={12} /> : status === 'MATURED' ? <CheckCircle2 size={12} /> : <PiggyBank size={12} />}
       {t(`pockets.status.${status}`)}
     </span>
-  )
-}
-
-function ConfirmDialog({ confirmation, busy, onCancel, onConfirm }: {
-  confirmation: Confirmation
-  busy: boolean
-  onCancel: () => void
-  onConfirm: () => void
-}) {
-  const { t } = useTranslation()
-  const closing = confirmation.kind === 'close'
-  return createPortal(
-    <div className="dialog-backdrop" role="presentation">
-      <section className="confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="pocket-confirm-title">
-        <span className="confirm-dialog__icon">{closing ? <Lock size={22} /> : <Trash2 size={22} />}</span>
-        <h2 id="pocket-confirm-title">{t(closing ? 'pockets.confirmCloseTitle' : 'pockets.confirmDeleteTitle')}</h2>
-        <p>{t(closing ? 'pockets.confirmCloseBody' : 'pockets.confirmDeleteBody', { name: confirmation.pocket.name })}</p>
-        <div className="dialog-actions">
-          <button className="quiet-button" type="button" disabled={busy} onClick={onCancel}>{t('pockets.cancel')}</button>
-          <button className={closing ? 'secondary-button' : 'danger-button'} type="button" disabled={busy} onClick={onConfirm}>
-            {busy ? <LoaderCircle className="spin" size={16} /> : closing ? <Lock size={16} /> : <Trash2 size={16} />}
-            {t(closing ? 'pockets.close' : 'pockets.delete')}
-          </button>
-        </div>
-      </section>
-    </div>,
-    document.body,
   )
 }
 
