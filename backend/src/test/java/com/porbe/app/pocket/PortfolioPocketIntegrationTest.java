@@ -96,7 +96,7 @@ class PortfolioPocketIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("CLOSED"))
                 .andExpect(jsonPath("$.closedAt").isNotEmpty())
-                .andExpect(jsonPath("$.deletable").value(false));
+                .andExpect(jsonPath("$.deletable").value(true));
     }
 
     @Test
@@ -127,26 +127,9 @@ class PortfolioPocketIntegrationTest {
     }
 
     @Test
-    void refusesToDeleteAPocketThatAlreadyEarned() throws Exception {
-        var response = mockMvc.perform(post("/api/pockets?portfolioId=" + portfolioId)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(pocket(LocalDate.now().minusDays(30), "1000000", "10", 90))
-                        .with(user("admin").roles("ADMIN"))
-                        .with(csrf().asHeader()))
-                .andExpect(status().isCreated())
-                .andReturn().getResponse().getContentAsString();
-        var id = tools.jackson.databind.json.JsonMapper.builder().build()
-                .readTree(response).get("id").asLong();
-
-        mockMvc.perform(delete("/api/pockets/" + id + "?portfolioId=" + portfolioId)
-                        .with(user("admin").roles("ADMIN"))
-                        .with(csrf().asHeader()))
-                .andExpect(status().isBadRequest());
-    }
-
-    @Test
-    void refusesToDeleteAClosedPocketThatEarnedSoTheHistorySurvives() throws Exception {
-        var id = createPocket("Bolsillo cerrado", "COP", "1000000", "10", LocalDate.now().minusDays(30), 90);
+    void deletesAClosedPocketAndItsYieldLeavesTheReport() throws Exception {
+        var id = createPocket("Bolsillo equivocado", "COP", "1000000", "10",
+                LocalDate.now(java.time.ZoneId.of("America/Bogota")).minusDays(30), 90);
         mockMvc.perform(post("/api/pockets/" + id + "/close?portfolioId=" + portfolioId)
                         .with(user("admin").roles("ADMIN"))
                         .with(csrf().asHeader()))
@@ -155,22 +138,12 @@ class PortfolioPocketIntegrationTest {
         mockMvc.perform(delete("/api/pockets/" + id + "?portfolioId=" + portfolioId)
                         .with(user("admin").roles("ADMIN"))
                         .with(csrf().asHeader()))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isNoContent());
 
         mockMvc.perform(get("/api/pockets?portfolioId=" + portfolioId)
                         .with(user("admin").roles("ADMIN")))
-                .andExpect(jsonPath("$[0].status").value("CLOSED"))
-                .andExpect(jsonPath("$[0].deletable").value(false));
-    }
-
-    @Test
-    void deletesAPocketThatDidNotEarnYet() throws Exception {
-        var today = LocalDate.now(java.time.ZoneId.of("America/Bogota"));
-        var id = createPocket("Bolsillo del día", "COP", "1000000", "10", today, 90);
-        mockMvc.perform(delete("/api/pockets/" + id + "?portfolioId=" + portfolioId)
-                        .with(user("admin").roles("ADMIN"))
-                        .with(csrf().asHeader()))
-                .andExpect(status().isNoContent());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isEmpty());
     }
 
     @Test

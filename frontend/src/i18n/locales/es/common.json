@@ -659,7 +659,7 @@
     "confirmCloseTitle": "Cerrar bolsillo",
     "confirmCloseBody": "El bolsillo «{{name}}» dejará de devengar desde hoy. ¿Continuar?",
     "confirmDeleteTitle": "Eliminar bolsillo",
-    "confirmDeleteBody": "Se borrará el historial de «{{name}}». ¿Continuar?",
+    "confirmDeleteBody": "Se eliminará «{{name}}» junto con sus rendimientos; el informe se recalculará sin ellos. ¿Continuar?",
     "form": {
       "createEyebrow": "Nuevo ahorro",
       "editEyebrow": "Editar ahorro",
