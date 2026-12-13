@@ -73,6 +73,10 @@ public interface MarketPriceDailyRepository extends JpaRepository<MarketPriceDai
 
     Optional<MarketPriceDaily> findTopByInstrumentOrderByPriceDateDesc(MarketInstrument instrument);
 
+    /** Último cierre a la fecha; el resumen lo consulta por ticker, así que tampoco vacía la sesión antes. */
+    @QueryHints({
+            @QueryHint(name = HibernateHints.HINT_READ_ONLY, value = "true"),
+            @QueryHint(name = HibernateHints.HINT_FLUSH_MODE, value = "COMMIT")})
     Optional<MarketPriceDaily> findTopByInstrumentAndPriceDateLessThanEqualOrderByPriceDateDesc(
             MarketInstrument instrument, LocalDate cutoff);
 
