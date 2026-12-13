@@ -62,7 +62,7 @@ class PortfolioReportDeliveryTest {
         when(provider.deliver(any(PortfolioReport.class), eq(first.getPhoneNumber())))
                 .thenThrow(new WhatsAppDeliveryException("falló"));
         when(provider.deliver(any(PortfolioReport.class), eq(second.getPhoneNumber())))
-                .thenReturn(new PortfolioReportDeliveryResult("SENT", "enviado"));
+                .thenReturn(new PortfolioReportDeliveryProvider.Result("SENT", "enviado"));
 
         var partial = service.deliverToActiveRecipients(report.getId());
         assertThat(partial.deliveryStatus()).isEqualTo(PortfolioReport.DELIVERY_FAILED);
@@ -71,7 +71,7 @@ class PortfolioReportDeliveryTest {
         assertThat(statusOf(second)).isEqualTo(PortfolioReportDelivery.SENT);
 
         when(provider.deliver(any(PortfolioReport.class), eq(first.getPhoneNumber())))
-                .thenReturn(new PortfolioReportDeliveryResult("SENT", "enviado"));
+                .thenReturn(new PortfolioReportDeliveryProvider.Result("SENT", "enviado"));
         var retried = service.deliverToActiveRecipients(report.getId());
 
         assertThat(retried.deliveryStatus()).isEqualTo(PortfolioReport.DELIVERY_SENT);
@@ -87,7 +87,7 @@ class PortfolioReportDeliveryTest {
     @Test
     void marksTheReportAsSentOnlyWhenEveryActiveRecipientHasIt() {
         when(provider.deliver(any(PortfolioReport.class), any()))
-                .thenReturn(new PortfolioReportDeliveryResult("SENT", "enviado"));
+                .thenReturn(new PortfolioReportDeliveryProvider.Result("SENT", "enviado"));
 
         var result = service.deliverToActiveRecipients(report.getId());
 
@@ -107,11 +107,11 @@ class PortfolioReportDeliveryTest {
         var from = LocalDate.of(2026, 12, 7);
         var to = LocalDate.of(2026, 12, 11);
         var data = new PortfolioReportData(
-                portfolio.getId(), portfolio.getName(), from, to, from, to, "COP",
+                portfolio.getName(), from, to, from, to, "COP",
                 BigDecimal.ZERO, null, null, null,
-                BigDecimal.ZERO, BigDecimal.ZERO, null, null,
+                BigDecimal.ZERO, BigDecimal.ZERO, null,
                 BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
-                0, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
+                0, List.of(), List.of(), List.of(), List.of(), List.of(),
                 true, 0, 0, null, List.of());
         return new PortfolioReport(portfolio, data, "MANUAL", "test");
     }

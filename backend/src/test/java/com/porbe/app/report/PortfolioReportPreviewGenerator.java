@@ -41,7 +41,6 @@ class PortfolioReportPreviewGenerator {
     /** Usa montos cercanos a un portafolio personal para que la composición se vea realista. */
     private PortfolioReportData sampleData() {
         return new PortfolioReportData(
-                999L,
                 "Portafolio familiar",
                 LocalDate.of(2026, 8, 1),
                 LocalDate.of(2026, 8, 31),
@@ -50,11 +49,10 @@ class PortfolioReportPreviewGenerator {
                 "COP",
                 new BigDecimal("1482600"),
                 new BigDecimal("0.0432"),
-                highlight("ECOPETROL.CL", "Ecopetrol", "0.062", "890000"),
-                highlight("PFBCOLOM.CL", "Bancolombia preferencial", "-0.018", "-260000"),
+                highlight("ECOPETROL.CL", "Ecopetrol", "890000"),
+                highlight("PFBCOLOM.CL", "Bancolombia preferencial", "-260000"),
                 new BigDecimal("1420000"),
                 new BigDecimal("6480000"),
-                new BigDecimal("0.2354"),
                 new BigDecimal("0.2176"),
                 new BigDecimal("31600000"),
                 new BigDecimal("850000"),
@@ -77,21 +75,16 @@ class PortfolioReportPreviewGenerator {
                         allocation("PFBCOLOM.CL", "Bancolombia preferencial", "0.27"),
                         allocation("GRUPOSURA.CL", "Grupo Sura", "0.22"),
                         allocation("ISA.CL", "ISA", "0.17")),
-                List.of(
-                        allocation("Energía", "Energía", "0.34"),
-                        allocation("Finanzas", "Servicios financieros", "0.27"),
-                        allocation("Inversiones", "Grupo de inversiones", "0.22"),
-                        allocation("Infraestructura", "Infraestructura", "0.17")),
                 true,
                 0,
                 0, null, List.of());
     }
 
-    private PortfolioReportAssetValue assetValue(String ticker, String name, String amount) {
-        return new PortfolioReportAssetValue(ticker, name, new BigDecimal(amount));
+    private PortfolioReportData.AssetValue assetValue(String ticker, String name, String amount) {
+        return new PortfolioReportData.AssetValue(ticker, name, new BigDecimal(amount));
     }
 
-    private List<PortfolioReportMovement> movements() {
+    private List<PortfolioReportData.Movement> movements() {
         return List.of(
                 movement("compra", "ECOPETROL.CL", "Ecopetrol", "120", "3120000"),
                 movement("venta", "PFBCOLOM.CL", "Bancolombia preferencial", "18", "716400"),
@@ -100,8 +93,8 @@ class PortfolioReportPreviewGenerator {
     }
 
     /** Construye una historia ascendente con pequeñas variaciones para evitar una gráfica artificial. */
-    private List<PortfolioReportChartPoint> chart() {
-        var points = new ArrayList<PortfolioReportChartPoint>();
+    private List<PortfolioReportData.ChartPoint> chart() {
+        var points = new ArrayList<PortfolioReportData.ChartPoint>();
         var values = List.of(
                 "8200000", "9100000", "10400000", "9800000", "11700000", "12500000",
                 "12100000", "13900000", "15100000", "14700000", "16900000", "18100000",
@@ -118,7 +111,7 @@ class PortfolioReportPreviewGenerator {
         var lastDate = LocalDate.of(2026, 8, 28);
         var totalDays = ChronoUnit.DAYS.between(firstDate, lastDate);
         for (var index = 0; index < values.size(); index++) {
-            points.add(new PortfolioReportChartPoint(
+            points.add(new PortfolioReportData.ChartPoint(
                     firstDate.plusDays(Math.round(totalDays * index / (values.size() - 1d))),
                     new BigDecimal(values.get(index)),
                     new BigDecimal(contributions.get(index))));
@@ -126,13 +119,13 @@ class PortfolioReportPreviewGenerator {
         return List.copyOf(points);
     }
 
-    private PortfolioReportMovement movement(
+    private PortfolioReportData.Movement movement(
             String type,
             String ticker,
             String name,
             String quantity,
             String total) {
-        return new PortfolioReportMovement(
+        return new PortfolioReportData.Movement(
                 LocalDate.of(2026, 8, 15),
                 type,
                 ticker,
@@ -142,12 +135,11 @@ class PortfolioReportPreviewGenerator {
                 null);
     }
 
-    private PortfolioReportAssetHighlight highlight(String ticker, String name, String rate, String amount) {
-        return new PortfolioReportAssetHighlight(
-                ticker, name, new BigDecimal(rate), new BigDecimal(amount), null);
+    private PortfolioReportData.AssetHighlight highlight(String ticker, String name, String amount) {
+        return new PortfolioReportData.AssetHighlight(ticker, name, new BigDecimal(amount), null);
     }
 
-    private PortfolioReportAllocation allocation(String key, String name, String rate) {
-        return new PortfolioReportAllocation(key, name, new BigDecimal(rate), null);
+    private PortfolioReportData.Allocation allocation(String key, String name, String rate) {
+        return new PortfolioReportData.Allocation(key, name, new BigDecimal(rate), null);
     }
 }

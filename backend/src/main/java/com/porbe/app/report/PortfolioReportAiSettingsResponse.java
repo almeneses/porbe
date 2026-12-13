@@ -8,5 +8,9 @@ public record PortfolioReportAiSettingsResponse(
         String model,
         String effort,
         boolean catalogAvailable,
-        List<PortfolioReportAiModelOption> models) {
+        List<ModelOption> models) {
+
+    /** Modelo visible en el catálogo de la instalación local de Codex. */
+    public record ModelOption(String model, String name, String defaultEffort, List<String> efforts) {
+    }
 }

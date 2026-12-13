@@ -1,10 +1,13 @@
 package com.porbe.app.report;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 import java.security.Principal;
+import java.time.LocalDate;
 import java.util.List;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -17,7 +20,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.http.HttpStatus;
 
 /** Expone generación, historial, programación y descarga de informes. */
 @RestController
@@ -29,18 +31,21 @@ public class PortfolioReportController {
     private final PortfolioReportAiNoteService aiNoteService;
     private final WhatsAppRecipientService recipientService;
     private final PortfolioReportAiGuidanceService guidanceService;
+    private final PortfolioReportDeliveryProvider deliveryProvider;
 
     public PortfolioReportController(
             PortfolioReportService reportService,
             PortfolioReportScheduleService scheduleService,
             PortfolioReportAiNoteService aiNoteService,
             WhatsAppRecipientService recipientService,
-            PortfolioReportAiGuidanceService guidanceService) {
+            PortfolioReportAiGuidanceService guidanceService,
+            PortfolioReportDeliveryProvider deliveryProvider) {
         this.reportService = reportService;
         this.scheduleService = scheduleService;
         this.aiNoteService = aiNoteService;
         this.recipientService = recipientService;
         this.guidanceService = guidanceService;
+        this.deliveryProvider = deliveryProvider;
     }
 
     @GetMapping
@@ -50,53 +55,46 @@ public class PortfolioReportController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    PortfolioReportListItem generate(
-            @Valid @RequestBody PortfolioReportRequest request,
-            Principal principal) {
-        return reportService.generate(
-                request.portfolioId(), request.from(), request.to(), "MANUAL", principal.getName());
+    PortfolioReportListItem generate(@Valid @RequestBody GenerateRequest request, Principal principal) {
+        return reportService.generate(request.portfolioId(), request.from(), request.to(), "MANUAL", principal.getName());
     }
 
     @GetMapping("/schedule")
-    PortfolioReportScheduleResponse schedule() {
+    PortfolioReportScheduleService.Response schedule() {
         return scheduleService.current();
     }
 
     @PutMapping("/schedule")
-    PortfolioReportScheduleResponse updateSchedule(
-            @Valid @RequestBody PortfolioReportScheduleRequest request,
-            Principal principal) {
+    PortfolioReportScheduleService.Response updateSchedule(
+            @Valid @RequestBody PortfolioReportScheduleService.Request request, Principal principal) {
         return scheduleService.update(request, principal.getName());
     }
 
     @GetMapping("/whatsapp/status")
     WhatsAppConnectionStatus whatsAppStatus() {
-        return reportService.whatsAppStatus();
+        return deliveryProvider.connectionStatus();
     }
 
     @GetMapping("/whatsapp/recipients")
-    List<WhatsAppRecipientResponse> whatsAppRecipients() {
+    List<WhatsAppRecipientService.Response> whatsAppRecipients() {
         return recipientService.list();
     }
 
     @DeleteMapping("/whatsapp/session")
     WhatsAppConnectionStatus resetWhatsAppSession() {
-        return reportService.resetWhatsAppSession();
+        return deliveryProvider.resetSession();
     }
 
     @PostMapping("/whatsapp/recipients")
     @ResponseStatus(HttpStatus.CREATED)
-    WhatsAppRecipientResponse createWhatsAppRecipient(
-            @Valid @RequestBody WhatsAppRecipientRequest request,
-            Principal principal) {
+    WhatsAppRecipientService.Response createWhatsAppRecipient(
+            @Valid @RequestBody WhatsAppRecipientService.Request request, Principal principal) {
         return recipientService.create(request, principal.getName());
     }
 
     @PutMapping("/whatsapp/recipients/{id}")
-    WhatsAppRecipientResponse updateWhatsAppRecipient(
-            @PathVariable Long id,
-            @Valid @RequestBody WhatsAppRecipientRequest request,
-            Principal principal) {
+    WhatsAppRecipientService.Response updateWhatsAppRecipient(
+            @PathVariable Long id, @Valid @RequestBody WhatsAppRecipientService.Request request, Principal principal) {
         return recipientService.update(id, request, principal.getName());
     }
 
@@ -112,16 +110,12 @@ public class PortfolioReportController {
     }
 
     @PostMapping("/{id}/whatsapp")
-    PortfolioReportListItem sendByWhatsApp(
-            @PathVariable Long id,
-            @Valid @RequestBody WhatsAppReportDeliveryRequest request) {
+    PortfolioReportListItem sendByWhatsApp(@PathVariable Long id, @Valid @RequestBody WhatsAppDeliveryRequest request) {
         return reportService.deliver(id, request.recipientId());
     }
 
     @GetMapping("/{id}/image")
-    ResponseEntity<byte[]> image(
-            @PathVariable Long id,
-            @RequestParam(defaultValue = "false") boolean download) {
+    ResponseEntity<byte[]> image(@PathVariable Long id, @RequestParam(defaultValue = "false") boolean download) {
         return file(reportService.image(id), download);
     }
 
@@ -136,36 +130,43 @@ public class PortfolioReportController {
     }
 
     @PutMapping("/ai-info")
-    PortfolioReportAiSettingsResponse updateAi(
-            @Valid @RequestBody PortfolioReportAiSettingsRequest request,
-            Principal principal) {
+    PortfolioReportAiSettingsResponse updateAi(@Valid @RequestBody PortfolioReportAiSettings request, Principal principal) {
         return aiNoteService.info(scheduleService.updateAi(request, principal.getName()));
     }
 
     @GetMapping("/ai-guidance")
-    PortfolioReportAiGuidanceResponse aiGuidance(@RequestParam Long portfolioId) {
+    PortfolioReportAiGuidanceService.Response aiGuidance(@RequestParam Long portfolioId) {
         return guidanceService.current(portfolioId);
     }
 
     @PutMapping("/ai-guidance")
-    PortfolioReportAiGuidanceResponse saveAiGuidance(@RequestParam Long portfolioId,
-            @Valid @RequestBody PortfolioReportAiGuidanceRequest request) {
+    PortfolioReportAiGuidanceService.Response saveAiGuidance(
+            @RequestParam Long portfolioId, @Valid @RequestBody PortfolioReportAiGuidanceService.Request request) {
         return guidanceService.save(portfolioId, request.text());
     }
 
     @DeleteMapping("/ai-guidance")
-    PortfolioReportAiGuidanceResponse cancelAiGuidance(@RequestParam Long portfolioId) {
+    PortfolioReportAiGuidanceService.Response cancelAiGuidance(@RequestParam Long portfolioId) {
         return guidanceService.cancel(portfolioId);
     }
 
-    private ResponseEntity<byte[]> file(PortfolioReportFile file, boolean download) {
-        var disposition = ContentDisposition.builder(download ? "attachment" : "inline")
-                .filename(file.filename())
-                .build();
+    private ResponseEntity<byte[]> file(PortfolioReportService.File file, boolean download) {
+        var disposition = ContentDisposition.builder(download ? "attachment" : "inline").filename(file.filename()).build();
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(file.contentType()))
                 .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
                 .contentLength(file.content().length)
                 .body(file.content());
+    }
+
+    /** Periodo solicitado por el usuario para un nuevo informe. */
+    record GenerateRequest(
+            Long portfolioId,
+            @NotNull(message = "Selecciona una fecha inicial.") LocalDate from,
+            @NotNull(message = "Selecciona una fecha final.") LocalDate to) {
+    }
+
+    /** Destinatario guardado elegido para el envío manual. */
+    record WhatsAppDeliveryRequest(@NotNull(message = "Selecciona un destinatario de WhatsApp.") Long recipientId) {
     }
 }

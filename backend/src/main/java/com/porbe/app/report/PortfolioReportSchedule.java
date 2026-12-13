@@ -51,15 +51,7 @@ public class PortfolioReportSchedule extends WeeklySchedule {
         super.markRunning(runAt, "Generación automática en curso.");
     }
 
-    public boolean isAiEnabled() {
-        return aiEnabled;
-    }
-
-    public String getAiModel() {
-        return aiModel;
-    }
-
-    public String getAiEffort() {
-        return aiEffort;
+    PortfolioReportAiSettings aiSettings() {
+        return new PortfolioReportAiSettings(aiEnabled, aiModel, aiEffort);
     }
 }

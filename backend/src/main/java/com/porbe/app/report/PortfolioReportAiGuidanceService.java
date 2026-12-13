@@ -4,6 +4,8 @@ import com.porbe.app.portfolio.Portfolio;
 import com.porbe.app.portfolio.PortfolioService;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -30,14 +32,13 @@ public class PortfolioReportAiGuidanceService {
     }
 
     @Transactional(readOnly = true)
-    public PortfolioReportAiGuidanceResponse current(Long portfolioId) {
+    public Response current(Long portfolioId) {
         var portfolio = portfolioService.getPortfolio(portfolioId);
-        return repository.findById(portfolio.getId()).map(this::response)
-                .orElse(new PortfolioReportAiGuidanceResponse("", "NONE", 0, null));
+        return repository.findById(portfolio.getId()).map(this::response).orElse(new Response("", "NONE", 0, null));
     }
 
     @Transactional
-    public PortfolioReportAiGuidanceResponse save(Long portfolioId, String text) {
+    public Response save(Long portfolioId, String text) {
         if (text == null || text.isBlank() || text.length() > 2000) {
             throw new IllegalArgumentException("Escribe una indicación de máximo 2000 caracteres.");
         }
@@ -49,7 +50,7 @@ public class PortfolioReportAiGuidanceService {
     }
 
     @Transactional
-    public PortfolioReportAiGuidanceResponse cancel(Long portfolioId) {
+    public Response cancel(Long portfolioId) {
         var guidance = locked(portfolioId);
         guidance.text = "";
         guidance.usedRevision = ++guidance.revision;
@@ -63,7 +64,7 @@ public class PortfolioReportAiGuidanceService {
         // shortcut: reserva de 10 minutos; ampliar si IA y render necesitan más tiempo.
         if (guidance.claimedReportId != null && guidance.claimedAt.isBefore(now().minusMinutes(10))) {
             reportRepository.findById(guidance.claimedReportId).ifPresent(report -> {
-                if ("GENERATING".equals(report.getStatus())) {
+                if (report.isGenerating()) {
                     report.markFailed("La reserva de la indicación de IA expiró; genera nuevamente el informe.");
                 }
             });
@@ -77,7 +78,7 @@ public class PortfolioReportAiGuidanceService {
 
     /** Guarda READY y consume la revisión en la misma transacción: ambos cambios o ninguno. */
     @Transactional
-    public PortfolioReport ready(PortfolioReport report, PortfolioReportArtifacts artifacts, Claim claim, boolean hasNote) {
+    public PortfolioReport ready(PortfolioReport report, PortfolioReportArtifactRenderer.Artifacts artifacts, Claim claim, boolean hasNote) {
         var guidance = claim == null ? null : locked(report.getPortfolio().getId());
         if (claim != null && !claim.reportId().equals(guidance.claimedReportId)) {
             throw new IllegalStateException("La reserva de la indicación de IA expiró; genera nuevamente el informe.");
@@ -113,11 +114,15 @@ public class PortfolioReportAiGuidanceService {
 
     private OffsetDateTime now() { return OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC); }
 
-    private PortfolioReportAiGuidanceResponse response(PortfolioReportAiGuidance guidance) {
-        return new PortfolioReportAiGuidanceResponse(guidance.text,
+    private Response response(PortfolioReportAiGuidance guidance) {
+        return new Response(guidance.text,
                 guidance.text.isBlank() ? "NONE" : guidance.pending() ? "PENDING" : "USED",
                 guidance.revision, guidance.updatedAt);
     }
 
     public record Claim(String text, long revision, Long reportId) { }
+
+    public record Request(@NotBlank @Size(max = 2000) String text) { }
+
+    public record Response(String text, String status, long revision, OffsetDateTime updatedAt) { }
 }

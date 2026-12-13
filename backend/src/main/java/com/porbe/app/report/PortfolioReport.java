@@ -117,8 +117,6 @@ public class PortfolioReport {
         this.generatedBy = generatedBy;
         this.valuationComplete = data.valuationComplete();
         this.provisionalPrices = data.provisionalPrices();
-        this.imageSize = 0;
-        this.pdfSize = 0;
         this.deliveryStatus = DELIVERY_NOT_CONFIGURED;
         this.deliveryMessage = "WhatsApp Web todavía no ha enviado este informe.";
     }
@@ -169,25 +167,27 @@ public class PortfolioReport {
         return value == null || value.length() <= limit ? value : value.substring(0, limit);
     }
 
+    /** Metadatos para el historial; misma forma que la proyección de {@link PortfolioReportRepository#listRecent}. */
+    PortfolioReportListItem toListItem() {
+        return new PortfolioReportListItem(id, portfolio.getId(), portfolioName, from, to, valuationDate, baseCurrency,
+                triggerType, status, generatedBy, valuationComplete, provisionalPrices, imageSize, pdfSize,
+                deliveryStatus, deliveryMessage, errorMessage, generatedAt, createdAt);
+    }
+
+    /** Nombre sugerido para la descarga o el adjunto, p. ej. {@code informe_portafolio_2026-01-05_2026-01-09.png}. */
+    String filename(String extension) {
+        return "informe_portafolio_" + from + "_" + to + "." + extension;
+    }
+
     public Long getId() { return id; }
     public Portfolio getPortfolio() { return portfolio; }
     public String getPortfolioName() { return portfolioName; }
     public LocalDate getFrom() { return from; }
     public LocalDate getTo() { return to; }
-    public LocalDate getValuationDate() { return valuationDate; }
-    public String getBaseCurrency() { return baseCurrency; }
-    public String getTriggerType() { return triggerType; }
     public String getStatus() { return status; }
-    public String getGeneratedBy() { return generatedBy; }
-    public boolean isValuationComplete() { return valuationComplete; }
-    public int getProvisionalPrices() { return provisionalPrices; }
     public byte[] getImageData() { return imageData; }
     public byte[] getPdfData() { return pdfData; }
-    public int getImageSize() { return imageSize; }
-    public int getPdfSize() { return pdfSize; }
     public String getDeliveryStatus() { return deliveryStatus; }
     public String getDeliveryMessage() { return deliveryMessage; }
     public String getErrorMessage() { return errorMessage; }
-    public OffsetDateTime getGeneratedAt() { return generatedAt; }
-    public OffsetDateTime getCreatedAt() { return createdAt; }
 }
