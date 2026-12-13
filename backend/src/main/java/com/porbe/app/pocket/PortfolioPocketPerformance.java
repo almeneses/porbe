@@ -40,6 +40,7 @@ public final class PortfolioPocketPerformance {
             BigDecimal localReturn,
             BigDecimal baseReturn,
             BigDecimal currencyEffect,
+            BigDecimal income,
             boolean open) {
 
         /** Clave estable para ubicar el bolsillo como una posición más del portafolio. */
@@ -86,6 +87,7 @@ public final class PortfolioPocketPerformance {
                 : pocket.balanceAt(valuationDate).multiply(todayFx.getClose());
         var nominal = closed ? pocket.yieldAt(pocket.closedDate()) : pocket.yieldAt(date);
         var result = value.subtract(invested);
+        var income = inBase ? nominal : nominal.multiply(todayFx.getClose());
         var localReturn = rate(nominal, pocket.getPrincipal());
         var baseReturn = rate(result, invested);
         return new Row(
@@ -101,7 +103,59 @@ public final class PortfolioPocketPerformance {
                 localReturn,
                 baseReturn,
                 inBase ? null : baseReturn.subtract(localReturn),
+                money(income),
                 !closed);
+    }
+
+    /**
+     * Agrupa los bolsillos por moneda: el informe muestra un solo activo "Dólares" o
+     * "Ahorros en pesos" y conserva las renovaciones como detalle.
+     */
+    public record Group(
+            String currency,
+            String name,
+            BigDecimal invested,
+            BigDecimal value,
+            BigDecimal nominal,
+            BigDecimal result,
+            BigDecimal income,
+            BigDecimal localReturn,
+            BigDecimal baseReturn,
+            BigDecimal currencyEffect,
+            List<Row> rows) {
+    }
+
+    public static List<Group> groups(List<Row> rows) {
+        var byCurrency = new java.util.LinkedHashMap<String, List<Row>>();
+        for (var row : rows) {
+            byCurrency.computeIfAbsent(row.currency().toUpperCase(java.util.Locale.ROOT), key -> new java.util.ArrayList<>())
+                    .add(row);
+        }
+        var groups = new java.util.ArrayList<Group>();
+        for (var entry : byCurrency.entrySet()) {
+            var items = entry.getValue();
+            var invested = items.stream().map(Row::invested).reduce(BigDecimal.ZERO, BigDecimal::add);
+            var value = items.stream().map(Row::value).reduce(BigDecimal.ZERO, BigDecimal::add);
+            var nominal = items.stream().map(Row::nominal).reduce(BigDecimal.ZERO, BigDecimal::add);
+            var principal = items.stream().map(Row::principal).reduce(BigDecimal.ZERO, BigDecimal::add);
+            var result = value.subtract(invested);
+            var income = items.stream().map(Row::income).reduce(BigDecimal.ZERO, BigDecimal::add);
+            var local = rate(nominal, principal);
+            var base = rate(result, invested);
+            groups.add(new Group(
+                    entry.getKey(),
+                    "USD".equals(entry.getKey()) ? "Dólares" : "Ahorros en pesos",
+                    money(invested),
+                    money(value),
+                    money(nominal),
+                    money(result),
+                    money(income),
+                    local,
+                    base,
+                    base == null || local == null ? null : base.subtract(local),
+                    List.copyOf(items)));
+        }
+        return List.copyOf(groups);
     }
 
     /** Rendimiento ponderado por capital: resultados sumados sobre capital sumado. */
