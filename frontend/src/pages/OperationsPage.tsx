@@ -47,9 +47,9 @@ export function OperationsPage() {
     portfolioApi.operationBatches(activePortfolio.id),
     portfolioApi.operationAudit(activePortfolio.id),
   ]), [activePortfolio.id, filters], t('operations.loadError'))
-  const action = useAction()
+  const action = useAction(book.setError)
   const [data, batches = [], audit = []] = book.data ?? []
-  const error = action.error ?? book.error
+  const { error } = book
 
   /** Ejecuta la eliminación únicamente después de la confirmación visible. */
   const confirmDestructiveAction = (current: Confirmation) => action.run(async () => {
@@ -125,6 +125,7 @@ export function OperationsPage() {
       )}
       {confirmation && (
         <ConfirmDialog
+          titleId="confirm-title"
           icon={Trash2}
           title={t(confirmation.kind === 'batch' ? 'operations.confirmBatchTitle' : 'operations.confirmDeleteTitle')}
           body={t(confirmation.kind === 'batch' ? 'operations.confirmBatchBody' : 'operations.confirmDeleteBody', confirmation)}

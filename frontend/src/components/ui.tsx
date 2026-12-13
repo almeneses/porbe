@@ -38,14 +38,15 @@ export function ErrorAlert({ message }: { message: string }) {
 }
 
 /** Estado vacío de una sección con su llamado a la acción. */
-export function EmptyState({ icon: Icon, iconSize = 27, title, body, children }: {
+export function EmptyState({ as: Tag = 'div', icon: Icon, iconSize = 27, title, body, children }: {
+  as?: 'div' | 'section'
   icon: LucideIcon
   iconSize?: number
   title: string
   body: string
   children: ReactNode
 }) {
-  return <div className="operations-empty"><span><Icon size={iconSize} /></span><h2>{title}</h2><p>{body}</p>{children}</div>
+  return <Tag className="operations-empty"><span><Icon size={iconSize} /></span><h2>{title}</h2><p>{body}</p>{children}</Tag>
 }
 
 /** Lista de pares etiqueta-valor de las tarjetas móviles; el tercer elemento es la clase del valor. */
@@ -59,7 +60,8 @@ export function Modal({ children }: { children: ReactNode }) {
 }
 
 /** Confirmación modal de una acción destructiva o irreversible. */
-export function ConfirmDialog({ icon: Icon, title, body, confirmLabel, cancelLabel, danger = true, busy, onCancel, onConfirm }: {
+export function ConfirmDialog({ titleId, icon: Icon, title, body, confirmLabel, cancelLabel, danger = true, busy, onCancel, onConfirm }: {
+  titleId: string
   icon: LucideIcon
   title: string
   body: string
@@ -72,9 +74,9 @@ export function ConfirmDialog({ icon: Icon, title, body, confirmLabel, cancelLab
 }) {
   return (
     <Modal>
-      <section className="confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title">
+      <section className="confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby={titleId}>
         <span className="confirm-dialog__icon"><Icon size={22} /></span>
-        <h2 id="confirm-title">{title}</h2>
+        <h2 id={titleId}>{title}</h2>
         <p>{body}</p>
         <div className="dialog-actions">
           <button className="quiet-button" type="button" disabled={busy} onClick={onCancel}>{cancelLabel}</button>

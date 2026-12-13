@@ -22,13 +22,11 @@ export function AiGuidancePanel({ portfolios }: { portfolios: PortfolioDefinitio
 function GuidanceForm({ portfolioId }: { portfolioId: number }) {
   const { t } = useTranslation()
   const [text, setText] = useState('')
-  const loaded = useResource(() => reportApi.aiGuidance(portfolioId).then((saved) => {
-    setText(saved.text)
-    return saved
-  }), [portfolioId], t('settings.guidanceLoadError'))
-  const guidance = loaded.data
-  const action = useAction()
-  const error = action.error ?? loaded.error
+  const loaded = useResource(() => reportApi.aiGuidance(portfolioId), [portfolioId], t('settings.guidanceLoadError'), {
+    onData: (saved) => setText(saved.text),
+  })
+  const { data: guidance, error } = loaded
+  const action = useAction(loaded.setError)
 
   const update = (cancel: boolean) => action.run(async () => {
     const saved = cancel ? await reportApi.cancelAiGuidance(portfolioId) : await reportApi.saveAiGuidance(portfolioId, text)

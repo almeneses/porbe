@@ -31,10 +31,9 @@ function sourceName(source: string) {
 export function MarketDataPage() {
   const { t } = useTranslation()
   const { activePortfolio } = usePortfolio()
-  const { data: status, error: loadError, reload } = useResource(() => marketDataApi.status(activePortfolio.id), [activePortfolio.id], t('market.loadError'))
+  const { data: status, error, setError, reload } = useResource(() => marketDataApi.status(activePortfolio.id), [activePortfolio.id], t('market.loadError'), { mode: 'reload' })
   const [syncResult, setSyncResult] = useState<MarketDataSyncResult | null>(null)
-  const sync = useAction()
-  const error = sync.error ?? loadError
+  const sync = useAction(setError)
 
   // Recarga el estado después de sincronizar para reflejar lo persistido.
   const syncPrices = () => sync.run(async () => {

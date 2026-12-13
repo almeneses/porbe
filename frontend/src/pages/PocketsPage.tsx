@@ -18,9 +18,8 @@ export function PocketsPage() {
   const baseCurrency = activePortfolio.baseCurrency
   const [editing, setEditing] = useState<Pocket | 'new' | null>(null)
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null)
-  const { data: pockets, error: loadError, reload } = useResource(() => pocketApi.list(activePortfolio.id), [activePortfolio.id], t('pockets.loadError'))
-  const action = useAction()
-  const error = action.error ?? loadError
+  const { data: pockets, error, setError, reload } = useResource(() => pocketApi.list(activePortfolio.id), [activePortfolio.id], t('pockets.loadError'))
+  const action = useAction(setError)
 
   const confirmAction = ({ kind, pocket }: Confirmation) => action.run(async () => {
     await (kind === 'close' ? pocketApi.close(activePortfolio.id, pocket.id) : pocketApi.remove(activePortfolio.id, pocket.id))
@@ -147,6 +146,7 @@ export function PocketsPage() {
       {/* El texto de borrado advierte que también se eliminan los rendimientos del bolsillo. */}
       {confirmation && (
         <ConfirmDialog
+          titleId="pocket-confirm-title"
           icon={confirmation.kind === 'close' ? Lock : Trash2}
           danger={confirmation.kind === 'delete'}
           title={t(confirmation.kind === 'close' ? 'pockets.confirmCloseTitle' : 'pockets.confirmDeleteTitle')}

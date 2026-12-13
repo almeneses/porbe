@@ -11,10 +11,12 @@ import {
   WalletCards,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { lazy, Suspense, useMemo } from 'react'
+import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthProvider'
+import { PortfolioAnalyticsCharts } from '../components/PortfolioAnalyticsCharts'
+import { PortfolioHistoryChart } from '../components/PortfolioHistoryChart'
 import { Details, PageHeading, PositionStatus } from '../components/ui'
 import { useResource } from '../hooks'
 import { portfolioApi } from '../portfolio/api'
@@ -22,10 +24,6 @@ import type { PortfolioHistory, PortfolioPosition, PortfolioSummary } from '../p
 import { formatCurrency, formatDate, formatPercentage, formatQuantity, gainClass, moneyOrDash } from '../utils/formatters'
 import { usePortfolio } from '../portfolio/PortfolioProvider'
 import { TickerIcon } from '../components/TickerIcon'
-
-// Los gráficos se descargan aparte para que el resumen pinte primero sus cifras.
-const PortfolioHistoryChart = lazy(() => import('../components/PortfolioHistoryChart').then((module) => ({ default: module.PortfolioHistoryChart })))
-const PortfolioAnalyticsCharts = lazy(() => import('../components/PortfolioAnalyticsCharts').then((module) => ({ default: module.PortfolioAnalyticsCharts })))
 
 type MoneyWeightedKey = 'totalMoneyWeightedReturn' | 'yearMoneyWeightedReturn' | 'annualizedMoneyWeightedReturn'
 type Metric = { key: string; value: string; detail: string; icon: LucideIcon; tone: string; detailOnMobile?: boolean }
@@ -35,8 +33,8 @@ export function DashboardPage() {
   const { t } = useTranslation()
   const { user } = useAuth()
   const { activePortfolio } = usePortfolio()
-  const { data: summary, error } = useResource(() => portfolioApi.summary(activePortfolio.id), [activePortfolio.id], t('dashboard.loadError'), true)
-  const historyResource = useResource(() => portfolioApi.weeklyHistory(activePortfolio.id), [activePortfolio.id], '', true)
+  const { data: summary, error } = useResource(() => portfolioApi.summary(activePortfolio.id), [activePortfolio.id], t('dashboard.loadError'), { mode: 'reset' })
+  const historyResource = useResource(() => portfolioApi.weeklyHistory(activePortfolio.id), [activePortfolio.id], '', { mode: 'reset' })
   const history = historyResource.data
   const historyError = historyResource.error === null ? null : t('dashboard.historyLoadError')
 
@@ -140,9 +138,7 @@ export function DashboardPage() {
             )}
           </div>
           {summary && history && history.weeks.length > 0 ? (
-            <Suspense fallback={null}>
-              <PortfolioHistoryChart weeks={history.weeks} currency={history.baseCurrency} defaultRange={26} />
-            </Suspense>
+            <PortfolioHistoryChart weeks={history.weeks} currency={history.baseCurrency} defaultRange={26} />
           ) : (
             <ChartPlaceholder summary={summary} history={history} historyError={historyError} />
           )}
@@ -164,7 +160,7 @@ export function DashboardPage() {
         </aside>
       </section>
 
-      {summary && summary.positions.length > 0 && <Suspense fallback={null}><PortfolioAnalyticsCharts summary={summary} /></Suspense>}
+      {summary && summary.positions.length > 0 && <PortfolioAnalyticsCharts summary={summary} />}
       {summary && summary.positions.length > 0 && <PositionsSection summary={summary} />}
     </div>
   )

@@ -8,9 +8,10 @@ import {
   TrendingUp,
   WalletCards,
 } from 'lucide-react'
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
+import { PortfolioHistoryChart } from '../components/PortfolioHistoryChart'
 import { Details, EmptyState, PageHeading, PositionStatus } from '../components/ui'
 import { useResource } from '../hooks'
 import { marketDataApi } from '../market/api'
@@ -21,18 +22,16 @@ import { formatCurrency, formatDate, formatPercentage, formatQuantity, gainClass
 import { usePortfolio } from '../portfolio/PortfolioProvider'
 import { TickerIcon } from '../components/TickerIcon'
 
-const PortfolioHistoryChart = lazy(() => import('../components/PortfolioHistoryChart').then((module) => ({ default: module.PortfolioHistoryChart })))
-
 /** Presenta la evolución semanal consolidada y el detalle histórico por activo. */
 export function HistoryPage() {
   const { t } = useTranslation()
   const { activePortfolio } = usePortfolio()
   const [selectedWeek, setSelectedWeek] = useState('')
-  const { data: history, error } = useResource(() => portfolioApi.weeklyHistory(activePortfolio.id).then((response) => {
-    setSelectedWeek(response.weeks.at(-1)?.weekEnding ?? '')
-    return response
-  }), [activePortfolio.id], t('history.loadError'), true)
-  const marketCloses = useResource(() => marketDataApi.weeklyCloses(activePortfolio.id), [activePortfolio.id], '', true)
+  const { data: history, error } = useResource(() => portfolioApi.weeklyHistory(activePortfolio.id), [activePortfolio.id], t('history.loadError'), {
+    mode: 'reset',
+    onData: (response) => setSelectedWeek(response.weeks.at(-1)?.weekEnding ?? ''),
+  })
+  const marketCloses = useResource(() => marketDataApi.weeklyCloses(activePortfolio.id), [activePortfolio.id], '', { mode: 'reset' })
 
   if (error) {
     return <div className="page-state page-state--error"><AlertTriangle size={26} /><p>{error}</p></div>
@@ -53,6 +52,7 @@ export function HistoryPage() {
 
       {history.weeks.length === 0 ? (
         <EmptyState
+          as="section"
           icon={CalendarRange}
           iconSize={26}
           title={t(hasOperations ? 'history.noWeeksTitle' : 'history.emptyTitle')}
@@ -72,9 +72,7 @@ export function HistoryPage() {
               <div><h2>{t('history.chartTitle')}</h2><p>{t('history.chartSubtitle')}</p></div>
               <span className="history-week-count">{t('history.weekCount', { count: history.weekCount })}</span>
             </div>
-            <Suspense fallback={null}>
-              <PortfolioHistoryChart weeks={history.weeks} currency={history.baseCurrency} defaultRange={26} />
-            </Suspense>
+            <PortfolioHistoryChart weeks={history.weeks} currency={history.baseCurrency} defaultRange={26} />
           </section>
 
           <WeeklyHistorySection weeks={history.weeks} currency={history.baseCurrency} />

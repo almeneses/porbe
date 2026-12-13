@@ -3,54 +3,83 @@ import type { DependencyList } from 'react'
 import { errorMessage } from './auth/api'
 
 /**
- * Carga un recurso remoto cuando cambian sus dependencias y descarta respuestas obsoletas.
- * `reset` vacía los datos al cambiar de dependencias; sin él se conservan mientras recarga.
+ * Cómo trata cada pantalla una nueva consulta, igual que sus efectos originales:
+ * - `keep`: limpia el error al empezar, conserva los datos e ignora respuestas obsoletas.
+ * - `reset`: vacía los datos al empezar, conserva el error e ignora respuestas obsoletas.
+ * - `reload`: conserva datos y error hasta que la consulta termina; el éxito limpia el error.
  */
-export function useResource<T>(load: () => Promise<T>, deps: DependencyList, fallbackError: string, reset = false) {
+type ResourceMode = 'keep' | 'reset' | 'reload'
+
+/** Carga un recurso remoto cuando cambian sus dependencias y guarda el mensaje de error listo para mostrar. */
+export function useResource<T>(
+  load: () => Promise<T>,
+  deps: DependencyList,
+  fallbackError: string,
+  { mode = 'keep', onData }: { mode?: ResourceMode; onData?: (data: T) => void } = {},
+) {
   const [data, setData] = useState<T | null>(null)
-  const [failure, setFailure] = useState<{ cause: unknown } | null>(null)
-  const loader = useRef(load)
-  loader.current = load
+  const [error, setError] = useState<string | null>(null)
+  const [settled, setSettled] = useState(false)
+  const [version, setVersion] = useState(0)
+  const latest = useRef({ load, onData, fallbackError })
+  latest.current = { load, onData, fallbackError }
+
+  const fetchData = useCallback(async (isActive: () => boolean) => {
+    const { load: current, onData: notify, fallbackError: fallback } = latest.current
+    try {
+      const value = await current()
+      if (!isActive()) return
+      setData(value)
+      notify?.(value)
+      if (mode === 'reload') setError(null)
+    } catch (cause) {
+      if (isActive()) setError(errorMessage(cause, fallback))
+    } finally {
+      if (isActive()) setSettled(true)
+    }
+  }, [mode])
 
   useEffect(() => {
+    if (mode === 'reload') {
+      void fetchData(() => true)
+      return
+    }
     let active = true
-    setFailure(null)
-    if (reset) setData(null)
-    loader.current()
-      .then((value) => { if (active) setData(value) })
-      .catch((cause: unknown) => { if (active) setFailure({ cause }) })
+    if (mode === 'reset') setData(null)
+    else setError(null)
+    void fetchData(() => active)
     return () => { active = false }
     // Las dependencias las declara quien usa el hook, igual que en useEffect.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, deps)
+  }, [...deps, version])
 
-  /** Vuelve a consultar sin vaciar la pantalla; la promesa termina cuando hay datos o error. */
+  /** En `reload` consulta de inmediato y espera el resultado; en los demás modos repite el efecto. */
   const reload = useCallback(async () => {
-    setFailure(null)
-    try {
-      setData(await loader.current())
-    } catch (cause) {
-      setFailure({ cause })
-    }
-  }, [])
+    if (mode === 'reload') await fetchData(() => true)
+    else setVersion((current) => current + 1)
+  }, [fetchData, mode])
 
-  const error = failure ? errorMessage(failure.cause, fallbackError) : null
-  return { data, setData, error, reload }
+  return { data, setData, error, setError, settled, reload }
 }
 
 /**
  * Ejecuta acciones asíncronas de un formulario o fila: marca cuál está en curso y guarda el
- * mensaje de éxito o el error del backend (o el texto de respaldo) para mostrarlo.
+ * mensaje de éxito o el error del backend (o el texto de respaldo). Con `setSharedError` el error
+ * se escribe en el mismo espacio que el de la carga de la pantalla, como hacían las páginas.
  */
-export function useAction<K extends string = 'run'>() {
+export function useAction<K extends string = 'run'>(setSharedError?: (error: string | null) => void) {
   const [pending, setPending] = useState<K | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [ownError, setOwnError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const setError = setSharedError ?? setOwnError
 
-  async function run(task: () => Promise<string | void>, fallbackError: string, key = 'run' as K) {
+  /** `keep` conserva los mensajes previos mientras corre la acción. */
+  async function run(task: () => Promise<string | void>, fallbackError: string, { key = 'run' as K, keep = false } = {}) {
     setPending(key)
-    setError(null)
-    setNotice(null)
+    if (!keep) {
+      setError(null)
+      setNotice(null)
+    }
     try {
       const success = await task()
       if (success) setNotice(success)
@@ -66,7 +95,7 @@ export function useAction<K extends string = 'run'>() {
     setNotice(null)
   }
 
-  return { pending, busy: pending !== null, error, notice, message: error ?? notice, run, clear }
+  return { pending, busy: pending !== null, error: ownError, notice, setNotice, message: ownError ?? notice, run, clear }
 }
 
 /** Consulta un estado de inmediato y luego cada `intervalMs` mientras `enabled` sea verdadero. */

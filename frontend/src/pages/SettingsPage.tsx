@@ -306,7 +306,7 @@ function WhatsAppRecipientRow({
     void action.run(async () => {
       await reportApi.deleteWhatsAppRecipient(recipient.id)
       onDeleted()
-    }, t('settings.whatsappDeleteError'))
+    }, t('settings.whatsappDeleteError'), { keep: true })
   }
 
   return (
@@ -349,7 +349,7 @@ function AiSettingsPanel({
       onSaved({ ...settings, models: updated.models, catalogAvailable: true })
     }
     return t(updated.catalogAvailable ? 'settings.aiModelsUpdated' : 'settings.aiModelsUpdateError')
-  }, t('settings.aiModelsUpdateError'), 'refresh')
+  }, t('settings.aiModelsUpdateError'), { key: 'refresh' })
 
   function selectModel(value: string) {
     const option = settings.models.find((candidate) => candidate.model === value)
@@ -364,7 +364,7 @@ function AiSettingsPanel({
     void action.run(async () => {
       onSaved(await reportApi.updateAiInfo({ enabled, model, effort }))
       return t('settings.aiSaved')
-    }, t('settings.aiSaveError'), 'save')
+    }, t('settings.aiSaveError'), { key: 'save' })
   }
 
   return (

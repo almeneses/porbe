@@ -1,21 +1,34 @@
-import { lazy } from 'react'
+import { lazy, useEffect } from 'react'
+import type { ComponentType } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { ProtectedRoute } from './auth/ProtectedRoute'
 import { AppShell } from './layout/AppShell'
 import { DashboardPage } from './pages/DashboardPage'
 import { LoginPage } from './pages/LoginPage'
 
-// El login y el resumen viajan en el paquete inicial; las demás pantallas se descargan al visitarlas.
-const HistoryPage = lazy(() => import('./pages/HistoryPage').then((module) => ({ default: module.HistoryPage })))
-const OperationsPage = lazy(() => import('./pages/OperationsPage').then((module) => ({ default: module.OperationsPage })))
-const PocketsPage = lazy(() => import('./pages/PocketsPage').then((module) => ({ default: module.PocketsPage })))
-const ImportPage = lazy(() => import('./pages/ImportPage').then((module) => ({ default: module.ImportPage })))
-const MarketDataPage = lazy(() => import('./pages/MarketDataPage').then((module) => ({ default: module.MarketDataPage })))
-const ReportsPage = lazy(() => import('./pages/ReportsPage').then((module) => ({ default: module.ReportsPage })))
-const SettingsPage = lazy(() => import('./pages/SettingsPage').then((module) => ({ default: module.SettingsPage })))
+const preloaders: Array<() => Promise<unknown>> = []
+
+/**
+ * El login y el resumen viajan en el paquete inicial; las demás pantallas van en chunks propios que se
+ * precargan tras el primer render. Como el router navega dentro de una transición, la pantalla anterior
+ * sigue visible hasta que la nueva está lista.
+ */
+function lazyPage<K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) {
+  preloaders.push(load)
+  return lazy(() => load().then((module) => ({ default: module[name] })))
+}
+
+const HistoryPage = lazyPage(() => import('./pages/HistoryPage'), 'HistoryPage')
+const OperationsPage = lazyPage(() => import('./pages/OperationsPage'), 'OperationsPage')
+const PocketsPage = lazyPage(() => import('./pages/PocketsPage'), 'PocketsPage')
+const ImportPage = lazyPage(() => import('./pages/ImportPage'), 'ImportPage')
+const MarketDataPage = lazyPage(() => import('./pages/MarketDataPage'), 'MarketDataPage')
+const ReportsPage = lazyPage(() => import('./pages/ReportsPage'), 'ReportsPage')
+const SettingsPage = lazyPage(() => import('./pages/SettingsPage'), 'SettingsPage')
 
 /** Define las rutas públicas y privadas que componen la aplicación. */
 export function App() {
+  useEffect(() => preloaders.forEach((load) => void load()), [])
   return (
     <Routes>
       <Route path="/iniciar-sesion" element={<LoginPage />} />

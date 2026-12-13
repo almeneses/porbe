@@ -57,8 +57,8 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       setActiveId(id)
     }
     /** Reemplaza en la lista el portafolio que devolvió el backend tras modificarlo. */
-    const replace = (updated: PortfolioDefinition) => {
-      setPortfolios((current) => current.map((portfolio) => portfolio.id === updated.id ? updated : portfolio))
+    const replace = (id: number, updated: PortfolioDefinition) => {
+      setPortfolios((current) => current.map((portfolio) => portfolio.id === id ? updated : portfolio))
       return updated
     }
     const selectPortfolio = (id: number) => {
@@ -70,9 +70,9 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       activate(created.id)
       return created
     }
-    const renamePortfolio = async (id: number, name: string) => replace(await apiSend<PortfolioDefinition>('PUT', `/api/portfolios/${id}`, { name }))
+    const renamePortfolio = async (id: number, name: string) => replace(id, await apiSend<PortfolioDefinition>('PUT', `/api/portfolios/${id}`, { name }))
     const updateScheduledReport = async (id: number, enabled: boolean) =>
-      replace(await apiSend<PortfolioDefinition>('PUT', `/api/portfolios/${id}/scheduled-report?enabled=${enabled}`))
+      replace(id, await apiSend<PortfolioDefinition>('PUT', `/api/portfolios/${id}/scheduled-report?enabled=${enabled}`))
     return { portfolios, activePortfolio, selectPortfolio, createPortfolio, renamePortfolio, updateScheduledReport }
   }, [activePortfolio, portfolios])
 

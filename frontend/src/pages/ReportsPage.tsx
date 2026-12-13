@@ -46,20 +46,22 @@ export function ReportsPage() {
     setRecipientId((current) => recipients.some((recipient) => recipient.id === current) ? current : recipients[0]?.id ?? null)
     setSelectedId(reports.find((item) => item.status === 'READY')?.id ?? null)
     return { reports, schedule, aiInfo, recipients }
-  }, [activePortfolio.id], t('reports.loadError'))
-  const action = useAction<'generate' | 'send'>()
+  }, [activePortfolio.id], t('reports.loadError'), { mode: 'reload' })
+  // Generar y enviar escriben su error en el mismo aviso que la carga; solo el envío deja confirmación.
+  const generation = useAction(workspace.setError)
+  const delivery = useAction(workspace.setError)
   const { reports = [], schedule = null, aiInfo = null, recipients = [] } = workspace.data ?? {}
-  const loading = !workspace.data && !workspace.error
-  const error = action.error ?? workspace.error
+  const { error } = workspace
   const selected = reports.find((report) => report.id === selectedId) ?? null
 
   function generate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    void action.run(async () => {
+    void generation.run(async () => {
       const generated = await reportApi.generate(activePortfolio.id, from, to)
       setSelectedId(generated.id)
+      delivery.setNotice(null)
       await workspace.reload()
-    }, t('reports.generateError'), 'generate')
+    }, t('reports.generateError'))
   }
 
   /** El diálogo del navegador evita envíos accidentales mientras el botón sea temporal. */
@@ -67,14 +69,14 @@ export function ReportsPage() {
     const recipient = recipients.find((item) => item.id === recipientId)
     if (!selected || !recipient) return
     if (!window.confirm(t('reports.sendConfirm', { recipient: `${recipient.name} (${recipient.phoneNumber})` }))) return
-    void action.run(async () => {
+    void delivery.run(async () => {
       const delivered = await reportApi.sendByWhatsApp(selected.id, recipient.id)
       workspace.setData((current) => current && { ...current, reports: current.reports.map((report) => report.id === delivered.id ? delivered : report) })
       return t('reports.sendSuccess')
-    }, t('reports.sendError'), 'send')
+    }, t('reports.sendError'))
   }
 
-  const generating = action.pending === 'generate'
+  const generating = generation.busy
   return (
     <div className="reports-page page-enter">
       <PageHeading section="reports" className="reports-heading">
@@ -82,7 +84,7 @@ export function ReportsPage() {
       </PageHeading>
 
       {error && <ErrorAlert message={error} />}
-      {action.notice && <div className="inline-alert inline-alert--success"><CheckCircle2 size={19} /><strong>{action.notice}</strong></div>}
+      {delivery.notice && <div className="inline-alert inline-alert--success"><CheckCircle2 size={19} /><strong>{delivery.notice}</strong></div>}
 
       <section className="report-builder-card">
         <div className="report-builder-card__intro">
@@ -101,7 +103,7 @@ export function ReportsPage() {
         <small>{aiInfo && t(aiInfo.enabled ? 'reports.aiInfo' : 'reports.aiDisabled', { model: aiInfo.model, effort: aiInfo.effort })}</small>
       </section>
 
-      {loading ? (
+      {!workspace.settled ? (
         <LoadingState label={t('reports.loading')} size={26} />
       ) : (
         <>
@@ -111,7 +113,7 @@ export function ReportsPage() {
               whatsAppStatus={whatsAppStatus}
               recipients={recipients}
               recipientId={recipientId}
-              sending={action.pending === 'send'}
+              sending={delivery.busy}
               onRecipientChange={setRecipientId}
               onSend={sendByWhatsApp}
             />
