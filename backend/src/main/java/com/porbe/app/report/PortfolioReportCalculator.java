@@ -145,6 +145,11 @@ public class PortfolioReportCalculator {
                 dividendsByAsset.sort(Comparator.comparing((PortfolioReportAssetValue value) -> value.amount().abs()).reversed());
             }
         }
+        var stockTotal = end.positions().stream()
+                .filter(this::includedInAllocation)
+                .map(PortfolioWeeklyPositionResponse::marketValue)
+                .filter(Objects::nonNull)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
         var assetAllocation = assetAllocation(end.positions(), icons);
         var sectorAllocation = sectorAllocation(end.positions());
         var provisionalPrices = (int) end.positions().stream()
@@ -181,15 +186,18 @@ public class PortfolioReportCalculator {
                 provisionalPrices,
                 end.unpricedPositions(),
                 pocketYieldReport(portfolioId, end.weekEnding()),
-                pocketAllocations(pocketGroups));
+                pocketAllocations(pocketGroups, stockTotal));
     }
 
     /**
      * Suma cada bolsillo como una posición más para la asignación del gráfico: su valor es el
      * capital más su rendimiento, ya en moneda base con el efecto del tipo de cambio incluido.
      */
-    private List<PortfolioReportAllocation> pocketAllocations(List<PortfolioPocketPerformance.Group> groups) {
-        var total = groups.stream().map(PortfolioPocketPerformance.Group::value).reduce(BigDecimal.ZERO, BigDecimal::add);
+    private List<PortfolioReportAllocation> pocketAllocations(
+            List<PortfolioPocketPerformance.Group> groups, BigDecimal stockTotal) {
+        var pocketTotal = groups.stream().map(PortfolioPocketPerformance.Group::value)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        var total = stockTotal.add(pocketTotal);
         return groups.stream().map(group -> new PortfolioReportAllocation(
                 "POCKET-" + group.currency(),
                 group.name(),
