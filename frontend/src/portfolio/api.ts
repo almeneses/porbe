@@ -268,6 +268,5 @@ export const portfolioApi = {
   operationAudit: (portfolioId: number) => apiRequest<OperationAuditEntry[]>(`/api/operation-audit?portfolioId=${portfolioId}`),
   operationExportUrl: (portfolioId: number, filters: OperationFilters = {}) => `/api/operations/export${operationQuery(portfolioId, filters)}`,
   summary: (portfolioId: number) => apiRequest<PortfolioSummary>(`/api/portfolio/summary?portfolioId=${portfolioId}`),
-  weeklyHistory: (portfolioId: number, from?: string, to?: string) =>
-    apiRequest<PortfolioHistory>(`/api/portfolio/history/weekly${queryString({ portfolioId, from, to })}`),
+  weeklyHistory: (portfolioId: number) => apiRequest<PortfolioHistory>(`/api/portfolio/history/weekly?portfolioId=${portfolioId}`),
 }

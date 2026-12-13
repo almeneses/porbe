@@ -46,12 +46,7 @@ export function AppShell() {
           <Logo />
           <PortfolioSwitcher />
           <nav className="sidebar__nav" aria-label="Navegación principal">
-            {navigation.map(({ to, label, icon: Icon }) => (
-              <NavLink key={to} to={to} className={({ isActive }) => `nav-item${isActive ? ' nav-item--active' : ''}`}>
-                <Icon size={19} />
-                <span>{t(label)}</span>
-              </NavLink>
-            ))}
+            <NavItems items={navigation} className="nav-item" iconSize={19} />
           </nav>
         </div>
         <div className="sidebar__account">
@@ -77,14 +72,20 @@ export function AppShell() {
           <Suspense fallback={<LoadingState label={t('app.loading')} />}><Outlet /></Suspense>
         </main>
         <nav className="bottom-nav" aria-label="Navegación móvil">
-          {mobileNavigation.map(({ to, label, icon: Icon }) => (
-            <NavLink key={to} to={to} className={({ isActive }) => `bottom-nav__item${isActive ? ' bottom-nav__item--active' : ''}`}>
-              <Icon size={20} />
-              <span>{t(label)}</span>
-            </NavLink>
-          ))}
+          <NavItems items={mobileNavigation} className="bottom-nav__item" iconSize={20} />
         </nav>
       </div>
     </div>
   )
+}
+
+/** Enlaces de navegación con la variante activa de la clase BEM recibida. */
+function NavItems({ items, className, iconSize }: { items: typeof navigation; className: string; iconSize: number }) {
+  const { t } = useTranslation()
+  return items.map(({ to, label, icon: Icon }) => (
+    <NavLink key={to} to={to} className={({ isActive }) => `${className}${isActive ? ` ${className}--active` : ''}`}>
+      <Icon size={iconSize} />
+      <span>{t(label)}</span>
+    </NavLink>
+  ))
 }
