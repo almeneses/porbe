@@ -1,7 +1,7 @@
 /* eslint-disable react-refresh/only-export-components */
 import { createContext, useContext, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
-import { apiRequest } from '../auth/api'
+import { apiRequest, apiSend } from '../auth/api'
 import { AppLoader } from '../components/AppLoader'
 import { useTranslation } from 'react-i18next'
 
@@ -52,34 +52,27 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<PortfolioContextValue | null>(() => {
     if (!activePortfolio) return null
-    const selectPortfolio = (id: number) => {
-      if (!portfolios.some((portfolio) => portfolio.id === id)) return
+    const activate = (id: number) => {
       window.localStorage.setItem(ACTIVE_PORTFOLIO_KEY, String(id))
       setActiveId(id)
     }
-    const createPortfolio = async (name: string) => {
-      const created = await apiRequest<PortfolioDefinition>('/api/portfolios', {
-        method: 'POST',
-        body: JSON.stringify({ name }),
-      })
-      setPortfolios((current) => [...current, created])
-      window.localStorage.setItem(ACTIVE_PORTFOLIO_KEY, String(created.id))
-      setActiveId(created.id)
-      return created
-    }
-    const renamePortfolio = async (id: number, name: string) => {
-      const renamed = await apiRequest<PortfolioDefinition>(`/api/portfolios/${id}`, {
-        method: 'PUT',
-        body: JSON.stringify({ name }),
-      })
-      setPortfolios((current) => current.map((portfolio) => portfolio.id === id ? renamed : portfolio))
-      return renamed
-    }
-    const updateScheduledReport = async (id: number, enabled: boolean) => {
-      const updated = await apiRequest<PortfolioDefinition>(`/api/portfolios/${id}/scheduled-report?enabled=${enabled}`, { method: 'PUT' })
+    /** Reemplaza en la lista el portafolio que devolvió el backend tras modificarlo. */
+    const replace = (id: number, updated: PortfolioDefinition) => {
       setPortfolios((current) => current.map((portfolio) => portfolio.id === id ? updated : portfolio))
       return updated
     }
+    const selectPortfolio = (id: number) => {
+      if (portfolios.some((portfolio) => portfolio.id === id)) activate(id)
+    }
+    const createPortfolio = async (name: string) => {
+      const created = await apiSend<PortfolioDefinition>('POST', '/api/portfolios', { name })
+      setPortfolios((current) => [...current, created])
+      activate(created.id)
+      return created
+    }
+    const renamePortfolio = async (id: number, name: string) => replace(id, await apiSend<PortfolioDefinition>('PUT', `/api/portfolios/${id}`, { name }))
+    const updateScheduledReport = async (id: number, enabled: boolean) =>
+      replace(id, await apiSend<PortfolioDefinition>('PUT', `/api/portfolios/${id}/scheduled-report?enabled=${enabled}`))
     return { portfolios, activePortfolio, selectPortfolio, createPortfolio, renamePortfolio, updateScheduledReport }
   }, [activePortfolio, portfolios])
 
@@ -88,6 +81,7 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
   return <PortfolioContext.Provider value={value}>{children}</PortfolioContext.Provider>
 }
 
+/** Expone el portafolio activo y las acciones sobre la lista de portafolios. */
 export function usePortfolio() {
   const context = useContext(PortfolioContext)
   if (!context) throw new Error('usePortfolio debe usarse dentro de PortfolioProvider.')

@@ -1,21 +1,19 @@
 /* eslint-disable react-refresh/only-export-components */
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { createContext, useContext, useEffect, useMemo, useState } from 'react'
 import type { PropsWithChildren } from 'react'
 
-/** Preferencia visual explícita o delegada al sistema operativo. */
-export type ThemePreference = 'light' | 'dark' | 'system'
+type Theme = 'light' | 'dark'
 
 interface ThemeContextValue {
-  preference: ThemePreference
-  resolvedTheme: 'light' | 'dark'
-  setPreference: (preference: ThemePreference) => void
+  resolvedTheme: Theme
   toggle: () => void
 }
 
 const STORAGE_KEY = 'porbe-theme'
 const ThemeContext = createContext<ThemeContextValue | null>(null)
 
-function getInitialPreference(): ThemePreference {
+/** Preferencia guardada; sin una elección explícita se delega al sistema operativo. */
+function getInitialPreference(): Theme | 'system' {
   try {
     const saved = window.localStorage.getItem(STORAGE_KEY)
     return saved === 'light' || saved === 'dark' || saved === 'system' ? saved : 'system'
@@ -24,14 +22,14 @@ function getInitialPreference(): ThemePreference {
   }
 }
 
-function systemTheme() {
+function systemTheme(): Theme {
   return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
 }
 
 /** Sincroniza la preferencia persistida, el sistema y los tokens CSS activos. */
 export function ThemeProvider({ children }: PropsWithChildren) {
-  const [preference, setPreferenceState] = useState<ThemePreference>(getInitialPreference)
-  const [system, setSystem] = useState<'light' | 'dark'>(systemTheme)
+  const [preference, setPreference] = useState(getInitialPreference)
+  const [system, setSystem] = useState<Theme>(systemTheme)
   const resolvedTheme = preference === 'system' ? system : preference
 
   useEffect(() => {
@@ -49,24 +47,19 @@ export function ThemeProvider({ children }: PropsWithChildren) {
     )
   }, [resolvedTheme])
 
-  const setPreference = useCallback((next: ThemePreference) => {
-    // El cambio visual no debe depender de que el navegador permita persistirlo.
-    try {
-      window.localStorage.setItem(STORAGE_KEY, next)
-    } catch {
-      // Algunos entornos privados bloquean storage; el tema sigue activo en memoria.
-    }
-    setPreferenceState(next)
-  }, [])
-
-  const toggle = useCallback(() => {
-    setPreference(resolvedTheme === 'dark' ? 'light' : 'dark')
-  }, [resolvedTheme, setPreference])
-
-  const value = useMemo(
-    () => ({ preference, resolvedTheme, setPreference, toggle }),
-    [preference, resolvedTheme, setPreference, toggle],
-  )
+  const value = useMemo(() => ({
+    resolvedTheme,
+    toggle: () => {
+      const next = resolvedTheme === 'dark' ? 'light' : 'dark'
+      // El cambio visual no debe depender de que el navegador permita persistirlo.
+      try {
+        window.localStorage.setItem(STORAGE_KEY, next)
+      } catch {
+        // Algunos entornos privados bloquean storage; el tema sigue activo en memoria.
+      }
+      setPreference(next)
+    },
+  }), [resolvedTheme])
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>
 }

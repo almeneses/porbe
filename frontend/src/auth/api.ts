@@ -69,6 +69,12 @@ async function apiRequest<T>(path: string, options: RequestInit = {}): Promise<T
   return (await response.json()) as T
 }
 
+/** Escritura con cuerpo JSON opcional; un `FormData` se envía tal cual para subir archivos. */
+function apiSend<T>(method: 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown): Promise<T> {
+  if (body === undefined) return apiRequest<T>(path, { method })
+  return apiRequest<T>(path, { method, body: body instanceof FormData ? body : JSON.stringify(body) })
+}
+
 /** Error HTTP tipado que conserva el estado y la respuesta estructurada. */
 export class ApiRequestError extends Error {
   constructor(message: string, readonly status: number, readonly payload?: unknown) {
@@ -76,19 +82,29 @@ export class ApiRequestError extends Error {
   }
 }
 
-export { apiRequest }
+/** Mensaje para el usuario: el del backend si lo hay, o el texto de respaldo de la pantalla. */
+export function errorMessage(error: unknown, fallback: string) {
+  return error instanceof ApiRequestError ? error.message : fallback
+}
+
+/** Construye `?clave=valor` omitiendo los parámetros vacíos, en el orden recibido. */
+export function queryString(params: Record<string, string | number | boolean | null | undefined>) {
+  const query = new URLSearchParams()
+  Object.entries(params).forEach(([key, value]) => {
+    if (value !== '' && value != null) query.set(key, String(value))
+  })
+  return query.size > 0 ? `?${query.toString()}` : ''
+}
+
+export { apiRequest, apiSend }
 
 /** Operaciones remotas relacionadas con la sesión de usuario. */
 export const authApi = {
   prepare: loadCsrf,
   me: () => apiRequest<AuthenticatedUser>('/api/auth/me'),
-  login: (username: string, password: string) =>
-    apiRequest<AuthenticatedUser>('/api/auth/login', {
-      method: 'POST',
-      body: JSON.stringify({ username, password }),
-    }),
+  login: (username: string, password: string) => apiSend<AuthenticatedUser>('POST', '/api/auth/login', { username, password }),
   logout: async () => {
-    await apiRequest<void>('/api/auth/logout', { method: 'POST' })
+    await apiSend<void>('POST', '/api/auth/logout')
     csrf = null
     await loadCsrf()
   },
