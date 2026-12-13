@@ -131,9 +131,8 @@ export function FormDialog({ titleId, eyebrow, title, subtitle, closeLabel, canc
 }
 
 /** Mantiene etiqueta y error unidos para lectores de pantalla y diseño consistente. */
-export function FormField({ label, error, className, children }: { label: string; error?: string; className?: string; children: ReactNode }) {
-  const classes = ['operation-form__field', error && 'operation-form__field--error', className].filter(Boolean).join(' ')
-  return <label className={classes}><span>{label}</span>{children}{error && <small>{error}</small>}</label>
+export function FormField({ label, error, className = 'operation-form__field', children }: { label: string; error?: string; className?: string; children: ReactNode }) {
+  return <label className={className}><span>{label}</span>{children}{error && <small>{error}</small>}</label>
 }
 
 type PositionState = Pick<PortfolioPosition, 'calculationComplete' | 'foreignCurrency' | 'valued' | 'provisionalPrice'>

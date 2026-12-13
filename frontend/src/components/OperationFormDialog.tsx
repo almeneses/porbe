@@ -92,8 +92,14 @@ export function OperationFormDialog({ portfolioId, operation, onClose, onSaved }
     }
   }
 
-  const field = (name: keyof FormState, label: string, input: ReactElement, className?: string) => (
-    <FormField label={t(`operations.form.${label}`)} error={fieldErrors[name]} className={className}>{input}</FormField>
+  const field = (name: keyof FormState, label: string, input: ReactElement, className = '') => (
+    <FormField
+      label={t(`operations.form.${label}`)}
+      error={fieldErrors[name]}
+      className={`operation-form__field ${fieldErrors[name] ? 'operation-form__field--error' : ''} ${className}`}
+    >
+      {input}
+    </FormField>
   )
   const numberInput = (name: 'quantity' | 'unitPrice' | 'commission', step: string) => (
     <input type="number" min="0" step={step} value={form[name]} onChange={(event) => setField(name, event.target.value)} />
