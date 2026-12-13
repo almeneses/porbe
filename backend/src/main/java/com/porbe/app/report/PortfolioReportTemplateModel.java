@@ -25,7 +25,39 @@ public record PortfolioReportTemplateModel(
         List<Movement> movements,
         Note note,
         String valuationMessage,
-        String valuationTone) {
+        String valuationTone,
+        Pockets pockets) {
+
+    /**
+     * Rentabilidad de los bolsillos vista como un activo más: tasa en su moneda y efecto del
+     * tipo de cambio.
+     *
+     * @param available false cuando no hay bolsillos abiertos o cerrados con datos
+     */
+    public record Pockets(
+            boolean available,
+            String result,
+            String resultTone,
+            String baseReturn,
+            String baseReturnTone,
+            List<Pocket> items) {
+    }
+
+    /**
+     * @param open estado legible del bolsillo
+     * @param currencyEffect aporte del tipo de cambio; "—" cuando la moneda coincide con la base
+     */
+    public record Pocket(
+            String name,
+            String open,
+            String currency,
+            String invested,
+            String value,
+            String localReturn,
+            String currencyEffect,
+            String baseReturn,
+            String tone) {
+    }
 
     /** Activo preparado para un bloque destacado y su avatar opcional. */
     public record Asset(

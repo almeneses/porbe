@@ -60,7 +60,33 @@ public class PortfolioReportTemplateModelFactory {
                 data.movements().stream().map(this::movement).toList(),
                 note,
                 valuationMessage(data),
-                data.valuationComplete() ? "neutral" : "negative");
+                data.valuationComplete() ? "neutral" : "negative",
+                pockets(data.pocketYield()));
+    }
+
+    private PortfolioReportTemplateModel.Pockets pockets(PortfolioReportPocketYield pocketYield) {
+        if (pocketYield == null || pocketYield.items().isEmpty()) {
+            return new PortfolioReportTemplateModel.Pockets(false, "", "neutral", "", "neutral", List.of());
+        }
+        var items = pocketYield.items().stream()
+                .map(item -> new PortfolioReportTemplateModel.Pocket(
+                        item.name(),
+                        item.open() ? "Abierto" : "Cerrado",
+                        item.currency(),
+                        formatMoney(item.invested(), "COP"),
+                        formatMoney(item.value(), "COP"),
+                        percent(item.localReturn()),
+                        item.currencyEffect() == null ? "—" : percent(item.currencyEffect()),
+                        percent(item.baseReturn()),
+                        item.baseReturn() != null && item.baseReturn().signum() < 0 ? "negative" : "positive"))
+                .toList();
+        return new PortfolioReportTemplateModel.Pockets(
+                true,
+                signedMoney(pocketYield.result(), "COP"),
+                pocketYield.result() != null && pocketYield.result().signum() < 0 ? "negative" : "positive",
+                percent(pocketYield.baseReturn()),
+                pocketYield.baseReturn() != null && pocketYield.baseReturn().signum() < 0 ? "negative" : "positive",
+                items);
     }
 
     private List<PortfolioReportTemplateModel.Performance> performance(
@@ -111,7 +137,7 @@ public class PortfolioReportTemplateModelFactory {
                 iconDataUri(asset.icon()));
     }
 
-    private List<PortfolioReportTemplateModel.Breakdown> breakdowns(
+    List<PortfolioReportTemplateModel.Breakdown> breakdowns(
             List<PortfolioReportAllocation> allocations) {
         var result = new ArrayList<PortfolioReportTemplateModel.Breakdown>();
         double offset = 0;

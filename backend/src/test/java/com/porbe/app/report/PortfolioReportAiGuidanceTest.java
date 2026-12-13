@@ -68,7 +68,7 @@ class PortfolioReportAiGuidanceTest {
                 LocalDate.of(2026, 10, 2), LocalDate.of(2026, 10, 9), "COP", BigDecimal.ZERO, BigDecimal.ZERO,
                 null, null, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
                 BigDecimal.TEN, BigDecimal.TEN, BigDecimal.TEN, 0, List.of(), List.of(), List.of(), List.of(),
-                List.of(), List.of(), true, 0, 0);
+                List.of(), List.of(), true, 0, 0, null, List.of());
         when(calculator.calculate(eq(portfolioId), any(), any())).thenReturn(data);
         // No actual CLI, browser or delivery is invoked by these lifecycle tests.
         when(history.weeklyHistory(eq(portfolioId), any(), any())).thenReturn(

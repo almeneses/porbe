@@ -33,5 +33,7 @@ public record PortfolioReportData(
         List<PortfolioReportAllocation> sectorAllocation,
         boolean valuationComplete,
         int provisionalPrices,
-        int unpricedPositions) {
+        int unpricedPositions,
+        PortfolioReportPocketYield pocketYield,
+        List<PortfolioReportAllocation> pocketAllocations) {
 }

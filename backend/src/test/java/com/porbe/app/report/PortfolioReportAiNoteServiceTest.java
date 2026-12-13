@@ -189,6 +189,6 @@ class PortfolioReportAiNoteServiceTest {
                 0, List.of(), List.of(), List.of(), List.of(),
                 List.of(new PortfolioReportAllocation(
                         "ECOPETROL.CL", "Ecopetrol", new BigDecimal("0.75"), null)),
-                List.of(), true, 0, 0);
+                List.of(), true, 0, 0, null, List.of());
     }
 }

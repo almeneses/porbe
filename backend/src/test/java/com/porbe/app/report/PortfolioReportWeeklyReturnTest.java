@@ -374,7 +374,9 @@ class PortfolioReportWeeklyReturnTest {
 
     private PortfolioReportData report(String from, String to) {
         var history = historyService();
-        return new PortfolioReportCalculator(history, portfolioService, operationRepository, instrumentRepository, CLOCK)
+        return new PortfolioReportCalculator(history, portfolioService, operationRepository, instrumentRepository,
+                mock(com.porbe.app.market.MarketPriceDailyRepository.class),
+                mock(com.porbe.app.pocket.PortfolioPocketRepository.class), CLOCK)
                 .calculate(1L, LocalDate.parse(from), LocalDate.parse(to));
     }
 
