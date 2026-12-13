@@ -82,7 +82,8 @@ class PortfolioReportAiNoteServiceTest {
         server.start();
         try {
             var service = new PortfolioReportAiNoteService(new ObjectMapper(), "", "read-only", 5,
-                    "deepseek", "test-key", "http://127.0.0.1:" + server.getAddress().getPort(), "deepseek-flash");
+                    "deepseek", "test-key", "http://127.0.0.1:" + server.getAddress().getPort(), "deepseek-flash",
+                    true);
             var settings = new PortfolioReportAiSettings(true, "gpt-5.5", "high");
 
             var info = service.info(settings);
@@ -101,9 +102,11 @@ class PortfolioReportAiNoteServiceTest {
             assertThat(note.actions()).containsExactly("Revisar <strong>Nu</strong> con calma.");
             assertThat(authorization.get()).isEqualTo("Bearer test-key");
             assertThat(requestBody.get()).contains("\"model\":\"deepseek-flash\"")
-                    .contains("\"response_format\":{\"type\":\"json_object\"}")
+                    .doesNotContain("\"response_format\"")
                     .contains("Resultado del periodo: 200 (10%)")
-                    .contains("no tienes búsqueda web");
+                    .contains("\"tools\":[{\"type\":\"deepseek_web_search\"}]")
+                    .contains("Tienes la herramienta deepseek_web_search")
+                    .doesNotContain("no tienes búsqueda web");
         } finally {
             server.stop(0);
         }
