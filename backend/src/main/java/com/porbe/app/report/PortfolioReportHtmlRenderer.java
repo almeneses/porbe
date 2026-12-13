@@ -51,7 +51,8 @@ public class PortfolioReportHtmlRenderer {
         if (pocketRows == null || pocketRows.isEmpty()) {
             return model.assetAllocation();
         }
-        var pocketValue = pocketRows.stream()
+        // Las tasas de los bolsillos ya vienen como parte del total acciones + bolsillos.
+        var pocketShare = pocketRows.stream()
                 .map(PortfolioReportAllocation::rate)
                 .reduce(java.math.BigDecimal.ZERO, java.math.BigDecimal::add);
         var shares = new java.util.ArrayList<PortfolioReportAllocation>();
@@ -59,14 +60,14 @@ public class PortfolioReportHtmlRenderer {
             shares.add(new PortfolioReportAllocation(
                     allocation.key(),
                     allocation.name(),
-                    allocation.rate().multiply(java.math.BigDecimal.ONE.subtract(pocketValue))
+                    allocation.rate().multiply(java.math.BigDecimal.ONE.subtract(pocketShare))
                             .setScale(8, java.math.RoundingMode.HALF_UP),
                     allocation.icon()));
         }
         for (var pocket : pocketRows) {
             shares.add(new PortfolioReportAllocation(
                     pocket.key(), pocket.name(),
-                    pocket.rate().multiply(pocketValue).setScale(8, java.math.RoundingMode.HALF_UP),
+                    pocket.rate().setScale(8, java.math.RoundingMode.HALF_UP),
                     pocket.icon()));
         }
         shares.sort(java.util.Comparator.comparing(PortfolioReportAllocation::rate).reversed());
