@@ -5,17 +5,20 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.time.OffsetDateTime;
 import org.hibernate.annotations.CreationTimestamp;
 
-/** Conserva una evidencia mínima de cada alta, corrección o eliminación. */
+/**
+ * Conserva una evidencia mínima de cada alta, corrección o eliminación. Se escribe una
+ * vez y se lee como {@link OperationAuditRepository.OperationAuditResponse}.
+ */
 @Entity
 @Table(name = "operation_audit")
 public class OperationAudit {
@@ -76,35 +79,7 @@ public class OperationAudit {
         this.newData = newData;
     }
 
-    public Long getId() {
-        return id;
-    }
-
-    public Portfolio getPortfolio() {
-        return portfolio;
-    }
-
-    public Long getOperationId() {
-        return operationId;
-    }
-
-    public Long getImportBatchId() {
-        return importBatchId;
-    }
-
     public OperationAuditAction getAction() {
         return action;
-    }
-
-    public String getUsername() {
-        return username;
-    }
-
-    public String getDetails() {
-        return details;
-    }
-
-    public OffsetDateTime getCreatedAt() {
-        return createdAt;
     }
 }

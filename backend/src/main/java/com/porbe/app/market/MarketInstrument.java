@@ -100,10 +100,6 @@ public class MarketInstrument {
         return value == null || value.length() <= maxLength ? value : value.substring(0, maxLength);
     }
 
-    public Long getId() {
-        return id;
-    }
-
     public String getTicker() {
         return ticker;
     }

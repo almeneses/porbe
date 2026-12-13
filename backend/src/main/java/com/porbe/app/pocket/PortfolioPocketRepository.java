@@ -8,6 +8,4 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface PortfolioPocketRepository extends JpaRepository<PortfolioPocket, Long> {
 
     List<PortfolioPocket> findAllByPortfolioOrderByStartDateAscIdAsc(Portfolio portfolio);
-
-    List<PortfolioPocket> findAllByPortfolioIdOrderByStartDateAscIdAsc(Long portfolioId);
 }

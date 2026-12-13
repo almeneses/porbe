@@ -10,8 +10,6 @@ import java.util.function.Function;
 /** Traduce los bolsillos a rendimiento acumulado en la moneda base del portafolio. */
 public final class PortfolioPocketAccrual {
 
-    private static final int MONEY_SCALE = 2;
-
     private PortfolioPocketAccrual() {
     }
 
@@ -32,6 +30,10 @@ public final class PortfolioPocketAccrual {
             boolean complete) {
     }
 
+    /**
+     * Un bolsillo cerrado a la fecha ya no devenga: su rendimiento al cierre pasa a efectivo
+     * en su propia moneda (reclasificación). La tasa USD/COP se consulta una sola vez.
+     */
     public static Accrual accrue(
             List<PortfolioPocket> pockets,
             LocalDate date,
@@ -49,50 +51,36 @@ public final class PortfolioPocketAccrual {
             if (date.isBefore(pocket.getStartDate())) {
                 continue;
             }
-            if (pocket.isClosed() && !date.isBefore(pocket.closedDate())) {
-                var yield = pocket.yieldAt(pocket.closedDate());
-                if (pocket.getCurrency().equalsIgnoreCase(baseCurrency)) {
+            var settled = pocket.isClosed() && !date.isBefore(pocket.closedDate());
+            var yield = pocket.yieldAt(settled ? pocket.closedDate() : date);
+            if (pocket.getCurrency().equalsIgnoreCase(baseCurrency)) {
+                if (settled) {
                     copCash = copCash.add(yield);
                     cashValue = cashValue.add(yield);
                 } else {
-                    usdCash = usdCash.add(yield);
-                    if (!fxLoaded) {
-                        fx = fxAtDate.apply(date);
-                        fxLoaded = true;
-                    }
-                    if (fx == null) {
-                        complete = false;
-                    } else {
-                        cashValue = cashValue.add(yield.multiply(fx.getClose()));
-                    }
+                    asset = asset.add(yield);
                 }
                 continue;
             }
-            var yield = pocket.yieldAt(date);
-            if (pocket.getCurrency().equalsIgnoreCase(baseCurrency)) {
-                asset = asset.add(yield);
+            if (settled) {
+                usdCash = usdCash.add(yield);
+            }
+            if (!fxLoaded) {
+                fx = fxAtDate.apply(date);
+                fxLoaded = true;
+            }
+            if (fx == null) {
+                complete = false;
+            } else if (settled) {
+                cashValue = cashValue.add(yield.multiply(fx.getClose()));
             } else {
-                if (!fxLoaded) {
-                    fx = fxAtDate.apply(date);
-                    fxLoaded = true;
-                }
-                if (fx == null) {
-                    complete = false;
-                } else {
-                    asset = asset.add(yield.multiply(fx.getClose()));
-                }
+                asset = asset.add(yield.multiply(fx.getClose()));
             }
         }
-        return new Accrual(
-                round(asset),
-                round(copCash),
-                usdCash,
-                round(cashValue),
-                round(asset.add(cashValue)),
-                complete);
+        return new Accrual(round(asset), round(copCash), usdCash, round(cashValue), round(asset.add(cashValue)), complete);
     }
 
     private static BigDecimal round(BigDecimal value) {
-        return value.setScale(MONEY_SCALE, RoundingMode.HALF_UP);
+        return value.setScale(2, RoundingMode.HALF_UP);
     }
 }

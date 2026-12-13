@@ -17,6 +17,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.porbe.app.PorbeApplication;
 import com.porbe.app.importer.ImportBatch;
 import com.porbe.app.importer.ImportBatchRepository;
+import com.porbe.app.market.MarketDataSyncResponse.TickerSyncResult;
+import com.porbe.app.market.MarketDataSyncService.MarketTickerStatus;
 import com.porbe.app.operation.OperationType;
 import com.porbe.app.operation.PortfolioOperation;
 import com.porbe.app.operation.PortfolioOperationRepository;
