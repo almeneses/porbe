@@ -5,6 +5,7 @@ const { rm } = require('node:fs/promises')
 const { rmSync } = require('node:fs')
 const path = require('node:path')
 const { Client, LocalAuth, MessageMedia } = require('whatsapp-web.js')
+const { httpError } = require('./errors')
 const { normalizePhoneNumber } = require('./phone')
 
 /** Mantiene el navegador de WhatsApp Web, su sesión persistente y el estado mostrado por la UI. */
@@ -93,7 +94,7 @@ class WhatsAppGateway {
   /** Borra el perfil local incluso si la página de WhatsApp ya no responde. */
   async resetSession() {
     if (this.resetting || this.initializing || this.sending) {
-      throw serviceError(409, 'WHATSAPP_BUSY', 'Espera a que termine la operación de WhatsApp e intenta nuevamente.')
+      throw httpError(409, 'WHATSAPP_BUSY', 'Espera a que termine la operación de WhatsApp e intenta nuevamente.')
     }
     this.resetting = true
     this.generation++
@@ -123,14 +124,14 @@ class WhatsAppGateway {
   /** Comprueba el destinatario antes de enviar el PNG como una imagen con texto. */
   async sendReport(request) {
     if (!this.state.ready) {
-      throw serviceError(409, 'WHATSAPP_NOT_READY', 'WhatsApp todavía no está conectado.')
+      throw httpError(409, 'WHATSAPP_NOT_READY', 'WhatsApp todavía no está conectado.')
     }
     this.sending++
     try {
       const recipient = normalizePhoneNumber(request.to)
       const numberId = await this.client.getNumberId(recipient)
       if (!numberId) {
-        throw serviceError(422, 'NUMBER_NOT_REGISTERED', 'El número indicado no está registrado en WhatsApp.')
+        throw httpError(422, 'NUMBER_NOT_REGISTERED', 'El número indicado no está registrado en WhatsApp.')
       }
 
       const media = new MessageMedia('image/png', request.mediaBase64, request.filename)
@@ -158,15 +159,7 @@ function status(state, ready, qrDataUrl, message) {
 }
 
 function maskAccount(value) {
-  if (!value) return null
-  return `•••• ${String(value).slice(-4)}`
-}
-
-function serviceError(statusCode, code, message) {
-  const error = new Error(message)
-  error.status = statusCode
-  error.code = code
-  return error
+  return value ? `•••• ${String(value).slice(-4)}` : null
 }
 
 module.exports = { WhatsAppGateway }
