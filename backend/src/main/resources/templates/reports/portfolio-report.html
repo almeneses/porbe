@@ -43,43 +43,21 @@
             <div class="impact-grid">
                 <article class="impact-box" th:with="asset=${report.bestImpact}">
                     <!--<p class="impact-caption">La que más ayudó</p>-->
-                    <div class="impact-asset" th:if="${asset.available}">
-                        <div class="ticker-avatar" th:classappend="${asset.tone}">
+                    <div class="impact-asset" th:fragment="impactAsset(asset)" th:classappend="${asset.available ? '' : 'impact-empty'}">
+                        <div class="ticker-avatar" th:classappend="${asset.tone}" th:if="${asset.available}">
                             <img th:if="${asset.iconDataUri != null}" th:src="${asset.iconDataUri}" alt=""/>
                             <span th:unless="${asset.iconDataUri != null}" th:text="${asset.initials}">EC</span>
                         </div>
+                        <div class="ticker-avatar" th:classappend="${asset.tone}" th:unless="${asset.available}" th:text="${asset.initials}">✓</div>
                         <div class="impact-copy">
                             <p class="impact-name" th:text="${asset.name}">Ecopetrol</p>
                             <p class="impact-result" th:classappend="${asset.tone}" th:text="${asset.result}">+ $ 0</p>
                         </div>
                     </div>
-                    <div class="impact-asset impact-empty" th:unless="${asset.available}">
-                        <div class="ticker-avatar" th:classappend="${asset.tone}" th:text="${asset.initials}">✓</div>
-                        <div class="impact-copy">
-                            <p class="impact-name" th:text="${asset.name}">Todavía no hay un activo destacado</p>
-                            <p class="impact-result" th:classappend="${asset.tone}" th:text="${asset.result}">Sin aumento registrado</p>
-                        </div>
-                    </div>
                 </article>
-                <article class="impact-box" th:with="asset=${report.worstImpact}">
+                <article class="impact-box">
                     <p class="impact-caption">La que más redujo el resultado</p>
-                    <div class="impact-asset" th:if="${asset.available}">
-                        <div class="ticker-avatar" th:classappend="${asset.tone}">
-                            <img th:if="${asset.iconDataUri != null}" th:src="${asset.iconDataUri}" alt=""/>
-                            <span th:unless="${asset.iconDataUri != null}" th:text="${asset.initials}">PF</span>
-                        </div>
-                        <div class="impact-copy">
-                            <p class="impact-name" th:text="${asset.name}">Acción</p>
-                            <p class="impact-result" th:classappend="${asset.tone}" th:text="${asset.result}">- $ 0</p>
-                        </div>
-                    </div>
-                    <div class="impact-asset impact-empty" th:unless="${asset.available}">
-                        <div class="ticker-avatar" th:classappend="${asset.tone}" th:text="${asset.initials}">✓</div>
-                        <div class="impact-copy">
-                            <p class="impact-name" th:text="${asset.name}">Ningún activo redujo el resultado</p>
-                            <p class="impact-result" th:classappend="${asset.tone}" th:text="${asset.result}">Buena señal para este periodo</p>
-                        </div>
-                    </div>
+                    <div th:replace="~{::impactAsset(${report.worstImpact})}"></div>
                 </article>
             </div>
         </section>
@@ -144,12 +122,7 @@
             <table class="pocket-table">
                 <thead>
                 <tr>
-                    <th>Activo</th>
-                    <th>Aportado</th>
-                    <th>Hoy</th>
-                    <th>Rinde en su moneda</th>
-                    <th>Efecto del dólar</th>
-                    <th>Rentabilidad real</th>
+                    <th th:each="heading : ${ {'Activo', 'Aportado', 'Hoy', 'Rinde en su moneda', 'Efecto del dólar', 'Rentabilidad real'} }" th:text="${heading}">Activo</th>
                 </tr>
                 </thead>
                 <tbody>
@@ -164,15 +137,17 @@
                 </tbody>
             </table>
         </section>
-        <section class="performance-grid" aria-label="Resultados por activo">
-            <article class="card performance-card">
+        <section class="performance-grid" aria-label="Resultados por activo"
+                 th:with="title='Ganancias por activo', subtitle='Ganancia o pérdida acumulada de cada posición.',
+                          emptyText='Aún no hay ganancias o pérdidas para mostrar.', items=${report.gainsByAsset}">
+            <article class="card performance-card" th:fragment="performance(title, subtitle, emptyText, items)">
                 <header>
-                    <h3>Ganancias por activo</h3>
-                    <p>Ganancia o pérdida acumulada de cada posición.</p>
+                    <h3 th:text="${title}">Ganancias por activo</h3>
+                    <p th:text="${subtitle}">Ganancia o pérdida acumulada de cada posición.</p>
                 </header>
-                <p class="performance-empty" th:if="${report.gainsByAsset.isEmpty()}">Aún no hay ganancias o pérdidas para mostrar.</p>
-                <div class="performance-bars" th:unless="${report.gainsByAsset.isEmpty()}">
-                    <div class="performance-bar" th:each="item : ${report.gainsByAsset}">
+                <p class="performance-empty" th:if="${items.isEmpty()}" th:text="${emptyText}">Aún no hay datos para mostrar.</p>
+                <div class="performance-bars" th:unless="${items.isEmpty()}">
+                    <div class="performance-bar" th:each="item : ${items}">
                         <div class="performance-heading">
                             <strong th:text="${item.name}">Ecopetrol</strong>
                             <span th:classappend="${item.tone}" th:text="${item.amount}">+$ 0</span>
@@ -181,22 +156,9 @@
                     </div>
                 </div>
             </article>
-            <article class="card performance-card">
-                <header>
-                    <h3>Dividendos y rendimientos</h3>
-                    <p>Dividendos de acciones y rendimientos acumulados de bolsillos y CDTs.</p>
-                </header>
-                <p class="performance-empty" th:if="${report.dividendsByAsset.isEmpty()}">Aún no hay dividendos ni rendimientos para mostrar.</p>
-                <div class="performance-bars" th:unless="${report.dividendsByAsset.isEmpty()}">
-                    <div class="performance-bar" th:each="item : ${report.dividendsByAsset}">
-                        <div class="performance-heading">
-                            <strong th:text="${item.name}">Ecopetrol</strong>
-                            <span th:text="${item.amount}">$ 0</span>
-                        </div>
-                        <span class="performance-track"><i class="performance-fill" th:style="'width:' + ${item.width} + ';background-color:' + ${item.color}"></i></span>
-                    </div>
-                </div>
-            </article>
+            <article th:replace="~{::performance('Dividendos y rendimientos',
+                    'Dividendos de acciones y rendimientos acumulados de bolsillos y CDTs.',
+                    'Aún no hay dividendos ni rendimientos para mostrar.', ${report.dividendsByAsset})}"></article>
         </section>
 
         <section class="card composition">
@@ -236,8 +198,7 @@
                 <h2>Lo que pasó durante estas fechas</h2>
                 <p class="movement-count" th:text="${report.movementCount} + ' movimientos'">0 movimientos</p>
             </div>
-            <p class="empty-movements" th:if="${report.movements.isEmpty()}">No hubo compras, ventas, dividendos, depósitos ni retiros.</p>
-            <div class="movement-list" th:unless="${report.movements.isEmpty()}">
+            <div class="movement-list">
                 <article class="movement-item" th:each="movement : ${report.movements}" th:classappend="${movement.tone}">
                     <div class="movement-avatar" th:if="${movement.ticker != null}">
                         <img th:if="${movement.iconDataUri != null}" th:src="${movement.iconDataUri}" alt=""/>

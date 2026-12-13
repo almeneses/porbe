@@ -31,6 +31,19 @@ body {
 
 h1, h2, h3, p { margin: 0; }
 
+.brand-name,
+.summary h2,
+.summary-value,
+.kpi-value,
+.impact h2,
+.chart-card h2,
+.composition h2,
+.movements h2,
+.note h2,
+.impact-name,
+.pockets-card h3,
+.performance-card h3 { font-family: Georgia, "Times New Roman", serif; }
+
 .report {
     width: var(--report-width);
     min-height: 2280px;
@@ -114,7 +127,6 @@ h1, h2, h3, p { margin: 0; }
     max-width: 610px;
     overflow: hidden;
     color: var(--surface);
-    font-family: Georgia, "Times New Roman", serif;
     font-size: 38px;
     font-weight: 700;
     text-overflow: ellipsis;
@@ -141,22 +153,13 @@ h1, h2, h3, p { margin: 0; }
     white-space: nowrap;
 }
 
-.status-badge.negative {
-    background: var(--coral-soft);
-    color: var(--coral) !important;
-}
+.status-badge.negative { background: var(--coral-soft); }
 
 .title-row {
     position: relative;
     z-index: 1;
     justify-content: space-between;
     margin-top: 32px;
-}
-
-h1 {
-    font-family: Georgia, "Times New Roman", serif;
-    font-size: 58px;
-    line-height: 1;
 }
 
 .period {
@@ -194,7 +197,6 @@ main { padding: 0.5rem 1rem 0; }
 
 .summary h2 {
     margin-top: 8px;
-    font-family: Georgia, "Times New Roman", serif;
     font-size: 41px;
 }
 
@@ -204,15 +206,7 @@ main { padding: 0.5rem 1rem 0; }
 }
 
 .summary-value {
-    font-family: Georgia, "Times New Roman", serif;
     font-size: 55px;
-    font-weight: 700;
-}
-
-.summary-label {
-    margin-top: 5px;
-    color: var(--text-soft);
-    font-size: 20px;
     font-weight: 700;
 }
 
@@ -247,9 +241,7 @@ main { padding: 0.5rem 1rem 0; }
 }
 
 .kpi-value {
-    margin-top: 0;
     color: var(--navy);
-    font-family: Georgia, "Times New Roman", serif;
     font-size: 38px;
     font-weight: 700;
     white-space: nowrap;
@@ -274,10 +266,7 @@ main { padding: 0.5rem 1rem 0; }
 .chart-card h2,
 .composition h2,
 .movements h2,
-.note h2 {
-    font-family: Georgia, "Times New Roman", serif;
-    font-size: 37px;
-}
+.note h2 { font-size: 37px; }
 
 .section-subtitle {
     margin-top: 5px;
@@ -306,46 +295,40 @@ main { padding: 0.5rem 1rem 0; }
 
 .impact-asset { margin-top: 10px; }
 
-.ticker-avatar {
+.ticker-avatar,
+.movement-avatar {
     display: flex;
     align-items: center;
     justify-content: center;
+    overflow: hidden;
+    border-radius: 50%;
+    color: white;
+    font-weight: 800;
+}
+
+.ticker-avatar {
     width: 88px;
     height: 88px;
     margin-right: 14px;
-    overflow: hidden;
     flex: 0 0 88px;
-    border-radius: 50%;
     background: var(--green);
-    color: white;
     font-size: 32px;
-    font-weight: 800;
 }
 
 .ticker-avatar.negative { background: var(--coral); color: white !important; }
 .ticker-avatar.positive { background: var(--green); color: white !important; }
 .ticker-avatar.neutral { background: var(--text-soft); color: white !important; }
 
-.ticker-avatar img {
-    width: 100%;
-    height: 100%;
-    border: 2px solid var(--border);
-    border-radius: inherit;
-    object-fit: cover;
-    background: white;
-}
+.ticker-avatar img,
+.movement-avatar img { width: 100%; height: 100%; object-fit: cover; background: white; }
+.ticker-avatar img { border: 2px solid var(--border); border-radius: inherit; }
 
 .impact-copy { min-width: 0; }
 
 .impact-name {
+    display: -webkit-box;
     overflow: hidden;
     text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.impact-name {
-    display: -webkit-box;
-    font-family: Georgia, "Times New Roman", serif;
     font-size: 28px;
     font-weight: 700;
     line-height: 1.12;
@@ -398,14 +381,14 @@ main { padding: 0.5rem 1rem 0; }
     break-inside: avoid;
 }
 
-.pockets-card h3 { font-family: Georgia, "Times New Roman", serif; font-size: 30px; }
-.pockets-card header p { margin-top: 4px; color: var(--text-soft); font-size: 17px; }
+.pockets-card h3,
+.performance-card h3 { font-size: 30px; }
+.pockets-card header p,
+.performance-card header p { margin-top: 4px; color: var(--text-soft); font-size: 17px; }
 .pocket-kpis { display: flex; gap: 32px; margin: 12px 0 4px; }
 .pocket-kpis div { display: flex; flex-direction: column; gap: 2px; }
 .pocket-kpis span { color: var(--text-soft); font-size: 15px; }
 .pocket-kpis strong { font-size: 26px; font-weight: 900; }
-.pocket-kpis strong.positive { color: var(--green); }
-.pocket-kpis strong.negative { color: var(--coral); }
 .pocket-table { width: 100%; margin-top: 8px; border-collapse: collapse; font-size: 16px; }
 .pocket-table th { padding: 6px 8px; color: var(--text-soft); font-size: 14px; font-weight: 700; text-align: left; }
 .pocket-table td { padding: 8px; border-top: 1px solid #e9e3d9; vertical-align: top; }
@@ -425,18 +408,7 @@ main { padding: 0.5rem 1rem 0; }
     padding: 1.125rem 1.25rem;
 }
 
-.performance-card h3 {
-    font-family: Georgia, "Times New Roman", serif;
-    font-size: 30px;
-}
-
-.performance-card header p {
-    min-height: 42px;
-    margin-top: 4px;
-    color: var(--text-soft);
-    font-size: 17px;
-    line-height: 1.35;
-}
+.performance-card header p { min-height: 42px; line-height: 1.35; }
 
 .performance-bars {
     display: grid;
@@ -462,12 +434,6 @@ main { padding: 0.5rem 1rem 0; }
 
 .composition-grid {
     margin-top: 12px;
-}
-
-.composition-column h3 {
-    color: var(--text-soft);
-    font-size: 22px;
-    font-weight: 800;
 }
 
 .asset-donut-layout {
@@ -549,27 +515,18 @@ main { padding: 0.5rem 1rem 0; }
 .movement-item.negative::before { background: var(--coral); }
 
 .movement-avatar {
-    display: flex;
-    align-items: center;
-    justify-content: center;
     width: 50px;
     height: 50px;
     margin-right: 10px;
-    overflow: hidden;
     flex: 0 0 50px;
-    border-radius: 50%;
     background: var(--gold);
-    color: white;
     font-size: 18px;
-    font-weight: 800;
 }
 
-.movement-avatar img { width: 100%; height: 100%; object-fit: cover; background: white; }
 .movement-copy { min-width: 0; }
 .movement-title, .movement-detail { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .movement-title { font-size: 21px; font-weight: 700; }
 .movement-detail { margin-top: 4px; color: var(--text-soft); font-size: 18px; }
-.empty-movements { margin-top: 42px; color: var(--text-soft); font-size: 23px; }
 
 .note {
     margin-top: 30px;
@@ -608,7 +565,6 @@ main { padding: 0.5rem 1rem 0; }
     .brand-name { font-size: 30px; }
     .brand-subtitle { font-size: 17px; }
     .status-badge { font-size: 15px; }
-    h1 { font-size: 47px; }
     .period { font-size: 22px; }
     .page-break-before { break-before: page; margin-top: 0; padding-top: 25px; }
     .chart-card { height: 440px; }
