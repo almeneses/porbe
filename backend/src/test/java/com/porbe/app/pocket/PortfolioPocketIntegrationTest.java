@@ -165,7 +165,8 @@ class PortfolioPocketIntegrationTest {
 
     @Test
     void deletesAPocketThatDidNotEarnYet() throws Exception {
-        var id = createPocket("Bolsillo del día", "COP", "1000000", "10", LocalDate.now(), 90);
+        var today = LocalDate.now(java.time.ZoneId.of("America/Bogota"));
+        var id = createPocket("Bolsillo del día", "COP", "1000000", "10", today, 90);
         mockMvc.perform(delete("/api/pockets/" + id + "?portfolioId=" + portfolioId)
                         .with(user("admin").roles("ADMIN"))
                         .with(csrf().asHeader()))
@@ -174,7 +175,8 @@ class PortfolioPocketIntegrationTest {
 
     @Test
     void reopensAUsdPocketWithItsYieldAfterClosing() throws Exception {
-        var first = createPocket("Bolsillo de junio", "USD", "873.10", "4", LocalDate.now().minusDays(130), 130);
+        var today = LocalDate.now(java.time.ZoneId.of("America/Bogota"));
+        var first = createPocket("Bolsillo de junio", "USD", "873.10", "4", today.minusDays(130), 130);
         mockMvc.perform(post("/api/pockets/" + first + "/close?portfolioId=" + portfolioId)
                         .with(user("admin").roles("ADMIN"))
                         .with(csrf().asHeader()))
@@ -182,7 +184,7 @@ class PortfolioPocketIntegrationTest {
 
         mockMvc.perform(post("/api/pockets?portfolioId=" + portfolioId)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(pocketJson("Bolsillo renovado", "USD", "1505", "4", LocalDate.now(), 130))
+                        .content(pocketJson("Bolsillo renovado", "USD", "1505", "4", today, 130))
                         .with(user("admin").roles("ADMIN"))
                         .with(csrf().asHeader()))
                 .andExpect(status().isCreated());
