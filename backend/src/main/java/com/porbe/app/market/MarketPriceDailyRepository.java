@@ -1,14 +1,17 @@
 package com.porbe.app.market;
 
+import jakarta.persistence.QueryHint;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import org.hibernate.jpa.HibernateHints;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.QueryHints;
 
 /** Consultas de cobertura y precios diarios ordenados por fecha. */
 public interface MarketPriceDailyRepository extends JpaRepository<MarketPriceDaily, Long> {
@@ -56,6 +59,14 @@ public interface MarketPriceDailyRepository extends JpaRepository<MarketPriceDai
             LocalDate from,
             LocalDate to);
 
+    /**
+     * Serie completa para valorar el histórico. Las filas se cargan en solo lectura y sin
+     * vaciado automático previo: son miles por ticker y ninguna se modifica como entidad,
+     * así Hibernate no las revisa una a una antes de cada consulta ni al confirmar.
+     */
+    @QueryHints({
+            @QueryHint(name = HibernateHints.HINT_READ_ONLY, value = "true"),
+            @QueryHint(name = HibernateHints.HINT_FLUSH_MODE, value = "COMMIT")})
     List<MarketPriceDaily> findByInstrumentAndPriceDateLessThanEqualOrderByPriceDateAsc(
             MarketInstrument instrument,
             LocalDate to);

@@ -2,15 +2,23 @@ package com.porbe.app.operation;
 
 import com.porbe.app.importer.ImportBatch;
 import com.porbe.app.portfolio.Portfolio;
+import jakarta.persistence.QueryHint;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import org.hibernate.jpa.HibernateHints;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.QueryHints;
 
 /** Acceso al libro de operaciones y sus rangos de cobertura por ticker. */
 public interface PortfolioOperationRepository extends JpaRepository<PortfolioOperation, Long> {
 
+    /**
+     * Libro completo en orden cronológico para valorar y listar. Se carga en solo lectura: las
+     * ediciones usan {@link #findByIdAndPortfolio}, y una operación ya cargada conserva su estado.
+     */
+    @QueryHints(@QueryHint(name = HibernateHints.HINT_READ_ONLY, value = "true"))
     List<PortfolioOperation> findAllByPortfolioOrderByDateAscIdAsc(Portfolio portfolio);
 
     boolean existsByPortfolioId(Long portfolioId);
