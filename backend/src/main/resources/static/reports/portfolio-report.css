@@ -408,8 +408,9 @@ main { padding: 0.5rem 1rem 0; }
 .pocket-kpis strong.negative { color: var(--coral); }
 .pocket-table { width: 100%; margin-top: 8px; border-collapse: collapse; font-size: 16px; }
 .pocket-table th { padding: 6px 8px; color: var(--text-soft); font-size: 14px; font-weight: 700; text-align: left; }
-.pocket-table td { padding: 8px; border-top: 1px solid #e9e3d9; }
-.pocket-table td small { color: var(--text-soft); }
+.pocket-table td { padding: 8px; border-top: 1px solid #e9e3d9; vertical-align: top; }
+.pocket-table td:first-child { width: 36%; }
+.pocket-table td small { display: block; margin-top: 3px; color: var(--text-soft); font-size: 13px; line-height: 1.35; }
 
 .performance-grid {
     display: grid;
