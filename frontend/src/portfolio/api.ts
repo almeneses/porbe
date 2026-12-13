@@ -17,32 +17,6 @@ export interface PortfolioImportResult {
   errors: ImportRowError[]
 }
 
-/** Operación persistida que conforma el libro de movimientos del portafolio. */
-export interface PortfolioOperation {
-  id: number
-  date: string
-  type: OperationTypeCode
-  ticker: string | null
-  name: string | null
-  quantity: number | null
-  unitPrice: number | null
-  commission: number
-  totalAmount: number
-  cashImpact: number
-  notes: string | null
-  currency?: 'COP' | 'USD'
-  importBatchId: number
-  sourceType: 'IMPORT' | 'MANUAL'
-  sourceFilename: string
-  importedBy: string
-  importedAt: string
-  createdAt: string
-  updatedAt: string
-  updatedBy: string
-  quantityAfter: number | null
-  consistencyIssue: string | null
-}
-
 /** Colección de operaciones y su conteo total. */
 export interface OperationsResponse {
   total: number
@@ -64,6 +38,22 @@ export interface OperationInput {
   totalAmount: number
   notes: string | null
   currency?: 'COP' | 'USD'
+}
+
+/** Operación persistida que conforma el libro de movimientos del portafolio. */
+export interface PortfolioOperation extends OperationInput {
+  id: number
+  cashImpact: number
+  importBatchId: number
+  sourceType: 'IMPORT' | 'MANUAL'
+  sourceFilename: string
+  importedBy: string
+  importedAt: string
+  createdAt: string
+  updatedAt: string
+  updatedBy: string
+  quantityAfter: number | null
+  consistencyIssue: string | null
 }
 
 /** Filtros compartidos por la consulta y la exportación del libro. */
@@ -103,30 +93,34 @@ export interface OperationValidationPayload {
   errors: Array<{ field: keyof OperationInput; message: string }>
 }
 
-/** Posición acumulada y valorada para un ticker del portafolio. */
-export interface PortfolioPosition {
+/** Campos comunes de una posición, sea actual o reconstruida al cierre de una semana. */
+interface PositionBase {
   ticker: string
   name: string | null
   currency: string
   sector: string
   quantity: number
-  averageCost: number | null
-  costBasis: number | null
-  totalPurchases: number
-  lastPrice: number | null
   priceDate: string | null
   provisionalPrice: boolean
   marketValue: number | null
-  allocationRate: number | null
-  realizedGain: number | null
-  unrealizedGain: number | null
+  costBasis: number | null
   dividends: number
   totalGain: number | null
-  returnRate: number | null
-  closed: boolean
   valued: boolean
   calculationComplete: boolean
   foreignCurrency: boolean
+}
+
+/** Posición acumulada y valorada para un ticker del portafolio. */
+export interface PortfolioPosition extends PositionBase {
+  averageCost: number | null
+  totalPurchases: number
+  lastPrice: number | null
+  allocationRate: number | null
+  realizedGain: number | null
+  unrealizedGain: number | null
+  returnRate: number | null
+  closed: boolean
 }
 
 /** Advertencia de consistencia detectada durante el cálculo de posiciones. */
@@ -136,19 +130,13 @@ export interface PortfolioValuationIssue {
   message: string
 }
 
-/** Resumen agregado de efectivo, posiciones y rendimiento actual. */
-export interface PortfolioSummary {
-  calculatedAt: string
-  valuationDate: string | null
-  baseCurrency: string
-  operationCount: number
-  openPositionCount: number
+/** Cifras de valoración compartidas por el resumen actual y cada cierre semanal. */
+interface ValuationTotals {
   marketValue: number
-  costBasis: number
-  cashBalance: number
-  portfolioValue: number
   netContributions: number
   dividends: number
+  cashBalance: number
+  portfolioValue: number
   realizedGain: number
   unrealizedGain: number
   totalGain: number
@@ -156,6 +144,16 @@ export interface PortfolioSummary {
   valuationComplete: boolean
   unpricedPositions: number
   foreignCurrencyPositions: number
+}
+
+/** Resumen agregado de efectivo, posiciones y rendimiento actual. */
+export interface PortfolioSummary extends ValuationTotals {
+  calculatedAt: string
+  valuationDate: string | null
+  baseCurrency: string
+  operationCount: number
+  openPositionCount: number
+  costBasis: number
   positions: PortfolioPosition[]
   issues: PortfolioValuationIssue[]
   pocketYield?: number
@@ -163,46 +161,20 @@ export interface PortfolioSummary {
 }
 
 /** Posición de un ticker reconstruida al cierre de una semana. */
-export interface PortfolioWeeklyPosition {
-  ticker: string
-  name: string | null
-  currency: string
-  sector: string
-  quantity: number
+export interface PortfolioWeeklyPosition extends PositionBase {
   closePrice: number | null
-  priceDate: string | null
-  provisionalPrice: boolean
-  marketValue: number | null
-  costBasis: number | null
-  dividends: number
-  totalGain: number | null
-  valued: boolean
-  calculationComplete: boolean
-  foreignCurrency: boolean
 }
 
 /** Punto semanal consolidado junto con su detalle por activo. */
-export interface PortfolioWeeklySnapshot {
+export interface PortfolioWeeklySnapshot extends ValuationTotals {
   weekEnding: string
-  marketValue: number
   investedCapital: number
-  netContributions: number
-  dividends: number
-  cashBalance: number
-  portfolioValue: number
-  realizedGain: number
-  unrealizedGain: number
-  totalGain: number
-  returnRate: number
   externalCashFlow: number
   periodReturn: number | null
   timeWeightedReturn: number | null
   annualizedReturn: number | null
   nominalVariation: number | null
   percentageVariation: number | null
-  valuationComplete: boolean
-  unpricedPositions: number
-  foreignCurrencyPositions: number
   inconsistentPositions: number
   positions: PortfolioWeeklyPosition[]
 }
