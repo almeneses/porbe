@@ -95,7 +95,7 @@ public class PortfolioReportTemplateModelFactory {
                         + " · " + percent(item.localReturn()))
                 .collect(java.util.stream.Collectors.joining("  |  "));
         var count = group.items().size();
-        var label = count == 1 ? "1 bolsillo" : count + " renovaciones";
+        var label = count == 1 ? "1 bolsillo" : count + " tramos";
         return label + " · " + chain;
     }
 

@@ -77,6 +77,9 @@ public final class PortfolioPocketPerformance {
             return null;
         }
         var valuationDate = closed ? pocket.closedDate() : date;
+        var endDate = closed
+                ? (pocket.closedDate().isBefore(pocket.maturityDate()) ? pocket.closedDate() : pocket.maturityDate())
+                : pocket.maturityDate();
         var todayFx = inBase ? null : (closed ? closedFx : fx(date, fxAtDate));
         if (!inBase && todayFx == null) {
             return null;
@@ -94,7 +97,7 @@ public final class PortfolioPocketPerformance {
                 pocket.getName(),
                 pocket.getCurrency(),
                 pocket.getStartDate(),
-                valuationDate,
+                endDate,
                 money(pocket.getPrincipal()),
                 money(invested),
                 money(value),
