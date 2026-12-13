@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8"/>
     <meta name="viewport" content="width=device-width, initial-scale=1"/>
-    <title th:text="'Informe de ' + ${report.portfolioName}">Informe del portafolio</title>
+    <title th:text="'Informe de ' + ${fmt.upper(report.portfolioName)}">Informe del portafolio</title>
     <style th:utext="${reportStyles}"></style>
 </head>
 <body>
@@ -12,14 +12,15 @@
         <div class="brand-row">
             <div class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></div>
             <div>
-                <div class="brand-name" th:text="${report.portfolioName}">PORTAFOLIO PRINCIPAL</div>
+                <div class="brand-name" th:text="${fmt.upper(report.portfolioName)}">PORTAFOLIO PRINCIPAL</div>
                 <div class="brand-subtitle">INFORME DE TU PORTAFOLIO</div>
             </div>
-            <span class="status-badge" th:classappend="${report.statusTone}" th:text="${report.statusLabel}">DATOS AL DÍA</span>
+            <span class="status-badge" th:classappend="${report.valuationComplete ? 'positive' : 'negative'}"
+                  th:text="${report.valuationComplete ? 'DATOS AL DÍA' : 'REVISAR DATOS'}">DATOS AL DÍA</span>
         </div>
         <div class="title-row">
             <!--<h1>Así va tu dinero</h1>-->
-            <p class="period" th:text="${report.period}">1 ene 2026 - 31 ene 2026</p>
+            <p class="period" th:text="${fmt.period(report.from, report.to)}">1 ene 2026 - 31 ene 2026</p>
         </div>
     </header>
 
@@ -27,12 +28,12 @@
         <section class="card summary">
             <p class="eyebrow">RESULTADO DE ESTAS FECHAS</p>
             <h2>¿Cómo te fue durante este periodo?</h2>
-            <div class="summary-values">
+            <div class="summary-values" th:with="tone=${fmt.tone(report.periodGain)}">
                 <div>
-                    <p class="summary-value" th:classappend="${report.periodTone}" th:text="${report.periodGain}">+$ 0</p>
+                    <p class="summary-value" th:classappend="${tone}" th:text="${fmt.signedMoney(report.periodGain, report.baseCurrency)}">+$ 0</p>
                 </div>
                 <div class="summary-percent">
-                    <p class="summary-value" th:classappend="${report.periodTone}" th:text="${report.periodReturn}">+0,00%</p>
+                    <p class="summary-value" th:classappend="${tone}" th:text="${fmt.signedPercent(report.periodReturn)}">+0,00%</p>
                 </div>
             </div>
         </section>
@@ -41,7 +42,7 @@
             <h2>Los activos que más cambiaron tu resultado</h2>
             <p class="section-subtitle">Cuánto sumó o restó durante estas fechas.</p>
             <div class="impact-grid">
-                <article class="impact-box" th:with="asset=${report.bestImpact}">
+                <article class="impact-box" th:with="asset=${fmt.impact(report.bestPeriodImpact, true)}">
                     <!--<p class="impact-caption">La que más ayudó</p>-->
                     <div class="impact-asset" th:fragment="impactAsset(asset)" th:classappend="${asset.available ? '' : 'impact-empty'}">
                         <div class="ticker-avatar" th:classappend="${asset.tone}" th:if="${asset.available}">
@@ -57,7 +58,7 @@
                 </article>
                 <article class="impact-box">
                     <p class="impact-caption">La que más redujo el resultado</p>
-                    <div th:replace="~{::impactAsset(${report.worstImpact})}"></div>
+                    <div th:replace="~{::impactAsset(${fmt.impact(report.worstPeriodImpact, false)})}"></div>
                 </article>
             </div>
         </section>
@@ -71,7 +72,7 @@
                 
             </div>
             
-            <div class="chart" th:with="chart=${report.historicalChart}">
+            <div class="chart" th:with="chart=${fmt.chart(report.chart)}">
                 <div class="legend">
                     <span class="legend-item"><i class="legend-line"></i>Valor de tu portafolio</span>
                     <span class="legend-item"><i class="legend-line contributions"></i>Dinero que has agregado</span>
@@ -103,21 +104,22 @@
         </section>
 
          <section class="kpi-grid">
-            <div class="card kpi"><div class="kpi-icon">↗</div><div class="kpi-value" th:text="${report.totalPerformance}">0,00%</div><p class="kpi-label">Rendimiento total</p></div>
-            <div class="card kpi"><div class="kpi-icon">+</div><div class="kpi-value" th:text="${report.accumulatedGain}">$ 0</div><p class="kpi-label">Ganancia desde el inicio</p></div>
-            <div class="card kpi"><div class="kpi-icon">♥</div><div class="kpi-value" th:text="${report.accumulatedDividends}">$ 0</div><p class="kpi-label">Dividendos y rendimientos</p></div>
-            <div class="card kpi"><div class="kpi-icon">$</div><div class="kpi-value" th:text="${report.netContributions}">$ 0</div><p class="kpi-label">Dinero aportado</p></div>
+            <div class="card kpi"><div class="kpi-icon">↗</div><div class="kpi-value" th:text="${fmt.percent(report.timeWeightedReturn)}">0,00%</div><p class="kpi-label">Rendimiento total</p></div>
+            <div class="card kpi"><div class="kpi-icon">+</div><div class="kpi-value" th:text="${fmt.compactMoney(report.accumulatedGain)}">$ 0</div><p class="kpi-label">Ganancia desde el inicio</p></div>
+            <div class="card kpi"><div class="kpi-icon">♥</div><div class="kpi-value" th:text="${fmt.compactMoney(report.accumulatedDividends)}">$ 0</div><p class="kpi-label">Dividendos y rendimientos</p></div>
+            <div class="card kpi"><div class="kpi-icon">$</div><div class="kpi-value" th:text="${fmt.compactMoney(report.netContributions)}">$ 0</div><p class="kpi-label">Dinero aportado</p></div>
         </section>
 
 
-        <section class="pockets-card" aria-label="Rentabilidad de los bolsillos" th:unless="${assetWithPockets.isEmpty()}" th:if="${report.pockets.available}">
+        <section class="pockets-card" aria-label="Rentabilidad de los bolsillos" th:unless="${assetWithPockets.isEmpty()}"
+                 th:if="${report.pocketYield != null and !report.pocketYield.groups.isEmpty()}" th:with="pockets=${report.pocketYield}">
             <header>
                 <h3>Ahorros y CDT: rentabilidad real</h3>
                 <p>Agrupamos los bolsillos por moneda. Cada grupo cuenta como un activo más y su rentabilidad real combina la tasa con el cambio del dólar a pesos.</p>
             </header>
             <div class="pocket-kpis">
-                <div><span>Ganancia en pesos</span><strong th:classappend="${report.pockets.resultTone}" th:text="${report.pockets.result}">$ 0</strong></div>
-                <div><span>Rentabilidad real</span><strong th:classappend="${report.pockets.baseReturnTone}" th:text="${report.pockets.baseReturn}">0,00%</strong></div>
+                <div><span>Ganancia en pesos</span><strong th:classappend="${fmt.tone(pockets.result)}" th:text="${fmt.signedMoney(pockets.result, 'COP')}">$ 0</strong></div>
+                <div><span>Rentabilidad real</span><strong th:classappend="${fmt.tone(pockets.baseReturn)}" th:text="${fmt.percent(pockets.baseReturn)}">0,00%</strong></div>
             </div>
             <table class="pocket-table">
                 <thead>
@@ -126,20 +128,20 @@
                 </tr>
                 </thead>
                 <tbody>
-                <tr th:each="item : ${report.pockets.items}">
-                    <td><strong th:text="${item.name}">Dólares</strong><small th:text="${item.detail}"></small></td>
-                    <td th:text="${item.invested}">$ 0</td>
-                    <td th:text="${item.value}">$ 0</td>
-                    <td th:text="${item.localReturn}">0,00%</td>
-                    <td th:text="${item.currencyEffect}">0,00%</td>
-                    <td><strong th:classappend="${item.tone}" th:text="${item.baseReturn}">0,00%</strong></td>
+                <tr th:each="group : ${pockets.groups}">
+                    <td><strong th:text="${group.name}">Dólares</strong><small th:text="${fmt.pocketDetail(group)}"></small></td>
+                    <td th:text="${fmt.money(group.invested, 'COP')}">$ 0</td>
+                    <td th:text="${fmt.money(group.value, 'COP')}">$ 0</td>
+                    <td th:text="${fmt.percent(group.localReturn)}">0,00%</td>
+                    <td th:text="${group.currencyEffect == null ? '—' : fmt.percent(group.currencyEffect)}">0,00%</td>
+                    <td><strong th:classappend="${fmt.tone(group.baseReturn)}" th:text="${fmt.percent(group.baseReturn)}">0,00%</strong></td>
                 </tr>
                 </tbody>
             </table>
         </section>
         <section class="performance-grid" aria-label="Resultados por activo"
                  th:with="title='Ganancias por activo', subtitle='Ganancia o pérdida acumulada de cada posición.',
-                          emptyText='Aún no hay ganancias o pérdidas para mostrar.', items=${report.gainsByAsset}">
+                          emptyText='Aún no hay ganancias o pérdidas para mostrar.', items=${fmt.performance(report.gainsByAsset, true)}">
             <article class="card performance-card" th:fragment="performance(title, subtitle, emptyText, items)">
                 <header>
                     <h3 th:text="${title}">Ganancias por activo</h3>
@@ -158,7 +160,7 @@
             </article>
             <article th:replace="~{::performance('Dividendos y rendimientos',
                     'Dividendos de acciones y rendimientos acumulados de bolsillos y CDTs.',
-                    'Aún no hay dividendos ni rendimientos para mostrar.', ${report.dividendsByAsset})}"></article>
+                    'Aún no hay dividendos ni rendimientos para mostrar.', ${fmt.performance(report.dividendsByAsset, false)})}"></article>
         </section>
 
         <section class="card composition">
@@ -199,20 +201,20 @@
                 <p class="movement-count" th:text="${report.movementCount} + ' movimientos'">0 movimientos</p>
             </div>
             <div class="movement-list">
-                <article class="movement-item" th:each="movement : ${report.movements}" th:classappend="${movement.tone}">
-                    <div class="movement-avatar" th:if="${movement.ticker != null}">
-                        <img th:if="${movement.iconDataUri != null}" th:src="${movement.iconDataUri}" alt=""/>
-                        <span th:unless="${movement.iconDataUri != null}" th:text="${movement.initials}">EC</span>
+                <article class="movement-item" th:each="movement : ${report.movements}" th:classappend="${fmt.movementTone(movement.type)}">
+                    <div class="movement-avatar" th:if="${movement.ticker != null}" th:with="icon=${fmt.icon(movement.icon)}">
+                        <img th:if="${icon != null}" th:src="${icon}" alt=""/>
+                        <span th:unless="${icon != null}" th:text="${fmt.initials(movement.ticker)}">EC</span>
                     </div>
                     <div class="movement-copy">
-                        <p class="movement-title" th:text="${movement.title}">Compra · ECOPETROL.CL</p>
-                        <p class="movement-detail" th:text="${movement.detail}">10 acciones · $ 1 mil</p>
+                        <p class="movement-title" th:text="${fmt.movementTitle(movement)}">Compra · ECOPETROL.CL</p>
+                        <p class="movement-detail" th:text="${fmt.movementDetail(movement)}">10 acciones · $ 1 mil</p>
                     </div>
                 </article>
             </div>
         </section>
 
-        <section class="card note" th:if="${report.note != null}" th:with="note=${report.note}">
+        <section class="card note" th:if="${note != null}">
             <p class="eyebrow">COMENTARIO DEL PERIODO</p>
             <h2 th:text="${note.title}">Lo más importante de este periodo</h2>
             <p class="note-body" th:utext="${note.body}">Resumen sencillo del comportamiento del portafolio.</p>
@@ -223,7 +225,7 @@
     </main>
 
     <footer class="report-footer">
-        <p th:classappend="${report.valuationTone}" th:text="${report.valuationMessage}">Precios actualizados</p>
+        <p th:classappend="${report.valuationComplete ? 'neutral' : 'negative'}" th:text="${fmt.valuationMessage(report)}">Precios actualizados</p>
         <p>Precios obtenidos de Yahoo Finance</p>
     </footer>
 </article>

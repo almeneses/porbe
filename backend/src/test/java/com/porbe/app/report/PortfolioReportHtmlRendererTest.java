@@ -17,7 +17,7 @@ class PortfolioReportHtmlRendererTest {
 
     @Test
     void rendersSelfContainedSpanishHtml() {
-        var point = new PortfolioReportChartPoint(
+        var point = new PortfolioReportData.ChartPoint(
                 LocalDate.of(2026, 1, 16), new BigDecimal("2200"), new BigDecimal("2000"));
         var data = new PortfolioReportData(
                 1L,
@@ -39,15 +39,15 @@ class PortfolioReportHtmlRendererTest {
                 new BigDecimal("1000"),
                 new BigDecimal("2200"),
                 1,
-                List.of(new PortfolioReportMovement(
+                List.of(new PortfolioReportData.Movement(
                         LocalDate.of(2026, 1, 5), "compra", "ECOPETROL.CL", "Ecopetrol",
                         BigDecimal.TEN, new BigDecimal("1000"), null)),
                 List.of(point),
-                List.of(new PortfolioReportAssetValue("ECOPETROL.CL", "Ecopetrol", new BigDecimal("200"))),
-                List.of(new PortfolioReportAssetValue("ECOPETROL.CL", "Ecopetrol", new BigDecimal("20"))),
-                List.of(new PortfolioReportAllocation(
+                List.of(new PortfolioReportData.AssetValue("ECOPETROL.CL", "Ecopetrol", new BigDecimal("200"))),
+                List.of(new PortfolioReportData.AssetValue("ECOPETROL.CL", "Ecopetrol", new BigDecimal("20"))),
+                List.of(new PortfolioReportData.Allocation(
                         "ECOPETROL.CL", "Ecopetrol", new BigDecimal("0.75"), null)),
-                List.of(new PortfolioReportAllocation(
+                List.of(new PortfolioReportData.Allocation(
                         "Energía", "Energía", new BigDecimal("0.75"), null)),
                 true,
                 0,
@@ -79,7 +79,7 @@ class PortfolioReportHtmlRendererTest {
 
     @Test
     void rendersAnOptionalPlainLanguageNote() {
-        var point = new PortfolioReportChartPoint(
+        var point = new PortfolioReportData.ChartPoint(
                 LocalDate.of(2026, 1, 16), new BigDecimal("2200"), new BigDecimal("2000"));
         var data = new PortfolioReportData(
                 1L, "Portafolio de prueba", LocalDate.of(2026, 1, 5), LocalDate.of(2026, 1, 16),
@@ -109,8 +109,8 @@ class PortfolioReportHtmlRendererTest {
                 .doesNotContain("th:text", "th:if", "${report");
     }
 
-    private PortfolioReportAssetHighlight highlight(String ticker, String name, String rate, String amount) {
-        return new PortfolioReportAssetHighlight(
+    private PortfolioReportData.AssetHighlight highlight(String ticker, String name, String rate, String amount) {
+        return new PortfolioReportData.AssetHighlight(
                 ticker, name, new BigDecimal(rate), new BigDecimal(amount), null);
     }
 }

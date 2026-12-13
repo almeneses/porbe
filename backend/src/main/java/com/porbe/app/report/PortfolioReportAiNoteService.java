@@ -463,7 +463,7 @@ public class PortfolioReportAiNoteService {
                         .collect(Collectors.joining("\n")));
     }
 
-    private String impact(PortfolioReportAssetHighlight asset) {
+    private String impact(PortfolioReportData.AssetHighlight asset) {
         return asset == null ? "ninguno" : asset.name() + " (" + asset.ticker() + "): " + asset.amount();
     }
 

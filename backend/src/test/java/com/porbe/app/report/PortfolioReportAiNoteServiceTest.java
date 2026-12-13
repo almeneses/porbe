@@ -182,12 +182,12 @@ class PortfolioReportAiNoteServiceTest {
                 1L, "Portafolio de prueba", LocalDate.of(2026, 1, 5), LocalDate.of(2026, 1, 16),
                 LocalDate.of(2026, 1, 2), LocalDate.of(2026, 1, 16), "COP",
                 new BigDecimal("200"), new BigDecimal("0.10"),
-                new PortfolioReportAssetHighlight(
+                new PortfolioReportData.AssetHighlight(
                         "ECOPETROL.CL", "Ecopetrol", new BigDecimal("0.10"), new BigDecimal("180"), null),
                 null, new BigDecimal("20"), new BigDecimal("220"), new BigDecimal("0.11"),
                 totalReturn, new BigDecimal("2000"), new BigDecimal("1000"), new BigDecimal("2200"),
                 0, List.of(), List.of(), List.of(), List.of(),
-                List.of(new PortfolioReportAllocation(
+                List.of(new PortfolioReportData.Allocation(
                         "ECOPETROL.CL", "Ecopetrol", new BigDecimal("0.75"), null)),
                 List.of(), true, 0, 0, null, List.of());
     }
