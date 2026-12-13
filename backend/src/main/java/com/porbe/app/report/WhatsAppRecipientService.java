@@ -1,5 +1,8 @@
 package com.porbe.app.report;
 
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+import java.time.OffsetDateTime;
 import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -14,8 +17,8 @@ public class WhatsAppRecipientService {
     }
 
     @Transactional(readOnly = true)
-    public List<WhatsAppRecipientResponse> list() {
-        return repository.findAllByOrderByNameAsc().stream().map(this::toResponse).toList();
+    public List<Response> list() {
+        return repository.findAllByOrderByNameAsc().stream().map(WhatsAppRecipient::toResponse).toList();
     }
 
     @Transactional(readOnly = true)
@@ -29,20 +32,16 @@ public class WhatsAppRecipientService {
     }
 
     @Transactional
-    public WhatsAppRecipientResponse create(WhatsAppRecipientRequest request, String username) {
-        var number = normalizePhoneNumber(request.phoneNumber());
-        ensureUnique(number, null);
-        return toResponse(repository.save(new WhatsAppRecipient(
-                request.name().trim(), number, request.enabled(), username)));
+    public Response create(Request request, String username) {
+        var number = uniquePhoneNumber(request.phoneNumber(), null);
+        return repository.save(new WhatsAppRecipient(request.name().trim(), number, request.enabled(), username)).toResponse();
     }
 
     @Transactional
-    public WhatsAppRecipientResponse update(Long id, WhatsAppRecipientRequest request, String username) {
+    public Response update(Long id, Request request, String username) {
         var recipient = requireRecipient(id);
-        var number = normalizePhoneNumber(request.phoneNumber());
-        ensureUnique(number, id);
-        recipient.update(request.name().trim(), number, request.enabled(), username);
-        return toResponse(repository.save(recipient));
+        recipient.update(request.name().trim(), uniquePhoneNumber(request.phoneNumber(), id), request.enabled(), username);
+        return repository.save(recipient).toResponse();
     }
 
     @Transactional
@@ -64,29 +63,30 @@ public class WhatsAppRecipientService {
                 .orElseThrow(() -> new IllegalArgumentException("El destinatario de WhatsApp no existe."));
     }
 
-    private String normalizePhoneNumber(String value) {
+    /** Deja solo los dígitos y exige que ningún otro destinatario tenga el mismo número. */
+    private String uniquePhoneNumber(String value, Long currentId) {
         var number = value.replaceAll("\\D", "");
         if (!number.matches("[1-9][0-9]{7,14}")) {
             throw new IllegalArgumentException("El número debe incluir el código de país y tener entre 8 y 15 dígitos.");
         }
-        return number;
-    }
-
-    private void ensureUnique(String number, Long currentId) {
         repository.findByPhoneNumber(number)
                 .filter(recipient -> !recipient.getId().equals(currentId))
                 .ifPresent(recipient -> {
                     throw new IllegalArgumentException("Ese número de WhatsApp ya está configurado.");
                 });
+        return number;
     }
 
-    private WhatsAppRecipientResponse toResponse(WhatsAppRecipient recipient) {
-        return new WhatsAppRecipientResponse(
-                recipient.getId(),
-                recipient.getName(),
-                recipient.getPhoneNumber(),
-                recipient.isEnabled(),
-                recipient.getUpdatedBy(),
-                recipient.getUpdatedAt());
+    public record Request(
+            @NotBlank(message = "Indica un nombre para el destinatario.")
+            @Size(max = 80, message = "El nombre del destinatario es demasiado largo.")
+            String name,
+            @NotBlank(message = "Indica el número de WhatsApp con código de país.")
+            @Size(max = 30, message = "El número de WhatsApp es demasiado largo.")
+            String phoneNumber,
+            boolean enabled) {
+    }
+
+    public record Response(Long id, String name, String phoneNumber, boolean enabled, String updatedBy, OffsetDateTime updatedAt) {
     }
 }

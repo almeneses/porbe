@@ -156,17 +156,17 @@ class PortfolioReportAiNoteServiceTest {
                 {"models":[{"slug":"old-model","display_name":"Old model","default_reasoning_level":"low","supported_reasoning_levels":[{"effort":"low"}],"visibility":"list"}]}
                 """;
         Files.writeString(catalog, original);
-        assertThat(service.info(settings).models()).extracting(PortfolioReportAiModelOption::model)
+        assertThat(service.info(settings).models()).extracting(PortfolioReportAiSettingsResponse.ModelOption::model)
                 .containsExactly("saved-model", "old-model");
 
         Files.writeString(catalog, original.replace("old-model", "new-model"));
-        assertThat(service.info(settings).models()).extracting(PortfolioReportAiModelOption::model)
+        assertThat(service.info(settings).models()).extracting(PortfolioReportAiSettingsResponse.ModelOption::model)
                 .containsExactly("saved-model", "old-model");
         var refreshed = service.info(settings, true);
         assertThat(refreshed.catalogAvailable()).isTrue();
         assertThat(refreshed.model()).isEqualTo(settings.model());
         assertThat(refreshed.effort()).isEqualTo(settings.effort());
-        assertThat(refreshed.models()).extracting(PortfolioReportAiModelOption::model)
+        assertThat(refreshed.models()).extracting(PortfolioReportAiSettingsResponse.ModelOption::model)
                 .containsExactly("saved-model", "new-model");
 
         Files.writeString(catalog, "{\"models\":[]}");

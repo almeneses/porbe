@@ -211,7 +211,7 @@ class PortfolioReportIntegrationTest {
     @Test
     void claimsDueScheduleOnlyOnce() {
         var zone = ZoneId.of("America/Bogota");
-        scheduleService.update(new PortfolioReportScheduleRequest(
+        scheduleService.update(new PortfolioReportScheduleService.Request(
                 true,
                 DayOfWeek.from(java.time.ZonedDateTime.now(zone)),
                 LocalTime.MIDNIGHT,
