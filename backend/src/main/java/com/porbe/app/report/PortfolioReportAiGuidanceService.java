@@ -78,7 +78,7 @@ public class PortfolioReportAiGuidanceService {
 
     /** Guarda READY y consume la revisión en la misma transacción: ambos cambios o ninguno. */
     @Transactional
-    public PortfolioReport ready(PortfolioReport report, PortfolioReportArtifacts artifacts, Claim claim, boolean hasNote) {
+    public PortfolioReport ready(PortfolioReport report, PortfolioReportArtifactRenderer.Artifacts artifacts, Claim claim, boolean hasNote) {
         var guidance = claim == null ? null : locked(report.getPortfolio().getId());
         if (claim != null && !claim.reportId().equals(guidance.claimedReportId)) {
             throw new IllegalStateException("La reserva de la indicación de IA expiró; genera nuevamente el informe.");

@@ -103,11 +103,11 @@ class PortfolioReportStateTest {
         var from = LocalDate.of(2026, 12, 7);
         var to = LocalDate.of(2026, 12, 11);
         var data = new PortfolioReportData(
-                portfolio.getId(), portfolio.getName(), from, to, from, to, "COP",
+                portfolio.getName(), from, to, from, to, "COP",
                 BigDecimal.ZERO, null, null, null,
-                BigDecimal.ZERO, BigDecimal.ZERO, null, null,
+                BigDecimal.ZERO, BigDecimal.ZERO, null,
                 BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
-                0, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
+                0, List.of(), List.of(), List.of(), List.of(), List.of(),
                 true, 0, 0, null, List.of());
         return new PortfolioReport(portfolio, data, "MANUAL", "test");
     }

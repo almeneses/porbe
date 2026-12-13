@@ -171,6 +171,10 @@ h1, h2, h3, p { margin: 0; }
 
 main { padding: 0.5rem 1rem 0; }
 
+/* Separación y saltos de página comunes a las secciones del informe. */
+.kpi-grid, .impact, .chart-card, .performance-grid, .composition, .movements, .note { margin-top: 30px; }
+.pockets-card, .performance-grid, .composition, .note { break-inside: avoid; }
+
 .card {
     border: 1.5px solid var(--border);
     border-radius: 26px;
@@ -216,7 +220,6 @@ main { padding: 0.5rem 1rem 0; }
     display: grid;
     grid-template-columns: repeat(4, 1fr);
     gap: 14px;
-    margin-top: 30px;
 }
 
 .kpi {
@@ -258,7 +261,6 @@ main { padding: 0.5rem 1rem 0; }
 
 .impact {
     height: 310px;
-    margin-top: 30px;
     padding: 24px 26px;
 }
 
@@ -349,7 +351,6 @@ main { padding: 0.5rem 1rem 0; }
 }
 
 .chart-card {
-    margin-top: 30px;
     padding: 1.125rem 1.25rem 1.25rem;
 }
 
@@ -378,7 +379,6 @@ main { padding: 0.5rem 1rem 0; }
 .pockets-card {
     margin-top: 26px;
     padding: 1.125rem 1.25rem;
-    break-inside: avoid;
 }
 
 .pockets-card h3,
@@ -399,8 +399,6 @@ main { padding: 0.5rem 1rem 0; }
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 14px;
-    margin-top: 30px;
-    break-inside: avoid;
 }
 
 .performance-card {
@@ -427,9 +425,7 @@ main { padding: 0.5rem 1rem 0; }
 .performance-empty { display: flex; align-items: center; justify-content: center; min-height: 285px; color: var(--text-soft); font-size: 19px; text-align: center; }
 
 .composition {
-    margin-top: 30px;
     padding: 22px 26px;
-    break-inside: avoid;
 }
 
 .composition-grid {
@@ -478,7 +474,6 @@ main { padding: 0.5rem 1rem 0; }
 
 .movements {
     height: 250px;
-    margin-top: 30px;
     padding: 22px 26px 18px;
 }
 
@@ -529,9 +524,7 @@ main { padding: 0.5rem 1rem 0; }
 .movement-detail { margin-top: 4px; color: var(--text-soft); font-size: 18px; }
 
 .note {
-    margin-top: 30px;
     padding: 24px 26px;
-    break-inside: avoid;
 }
 
 .note h2 { margin-top: 7px; }

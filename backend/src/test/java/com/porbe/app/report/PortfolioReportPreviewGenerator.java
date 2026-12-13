@@ -41,7 +41,6 @@ class PortfolioReportPreviewGenerator {
     /** Usa montos cercanos a un portafolio personal para que la composición se vea realista. */
     private PortfolioReportData sampleData() {
         return new PortfolioReportData(
-                999L,
                 "Portafolio familiar",
                 LocalDate.of(2026, 8, 1),
                 LocalDate.of(2026, 8, 31),
@@ -50,11 +49,10 @@ class PortfolioReportPreviewGenerator {
                 "COP",
                 new BigDecimal("1482600"),
                 new BigDecimal("0.0432"),
-                highlight("ECOPETROL.CL", "Ecopetrol", "0.062", "890000"),
-                highlight("PFBCOLOM.CL", "Bancolombia preferencial", "-0.018", "-260000"),
+                highlight("ECOPETROL.CL", "Ecopetrol", "890000"),
+                highlight("PFBCOLOM.CL", "Bancolombia preferencial", "-260000"),
                 new BigDecimal("1420000"),
                 new BigDecimal("6480000"),
-                new BigDecimal("0.2354"),
                 new BigDecimal("0.2176"),
                 new BigDecimal("31600000"),
                 new BigDecimal("850000"),
@@ -77,11 +75,6 @@ class PortfolioReportPreviewGenerator {
                         allocation("PFBCOLOM.CL", "Bancolombia preferencial", "0.27"),
                         allocation("GRUPOSURA.CL", "Grupo Sura", "0.22"),
                         allocation("ISA.CL", "ISA", "0.17")),
-                List.of(
-                        allocation("Energía", "Energía", "0.34"),
-                        allocation("Finanzas", "Servicios financieros", "0.27"),
-                        allocation("Inversiones", "Grupo de inversiones", "0.22"),
-                        allocation("Infraestructura", "Infraestructura", "0.17")),
                 true,
                 0,
                 0, null, List.of());
@@ -142,9 +135,8 @@ class PortfolioReportPreviewGenerator {
                 null);
     }
 
-    private PortfolioReportData.AssetHighlight highlight(String ticker, String name, String rate, String amount) {
-        return new PortfolioReportData.AssetHighlight(
-                ticker, name, new BigDecimal(rate), new BigDecimal(amount), null);
+    private PortfolioReportData.AssetHighlight highlight(String ticker, String name, String amount) {
+        return new PortfolioReportData.AssetHighlight(ticker, name, new BigDecimal(amount), null);
     }
 
     private PortfolioReportData.Allocation allocation(String key, String name, String rate) {

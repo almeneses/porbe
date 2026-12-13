@@ -20,7 +20,6 @@ class PortfolioReportHtmlRendererTest {
         var point = new PortfolioReportData.ChartPoint(
                 LocalDate.of(2026, 1, 16), new BigDecimal("2200"), new BigDecimal("2000"));
         var data = new PortfolioReportData(
-                1L,
                 "Portafolio de prueba",
                 LocalDate.of(2026, 1, 5),
                 LocalDate.of(2026, 1, 16),
@@ -29,11 +28,10 @@ class PortfolioReportHtmlRendererTest {
                 "COP",
                 new BigDecimal("200"),
                 new BigDecimal("0.10"),
-                highlight("ECOPETROL.CL", "Ecopetrol", "0.10", "180"),
-                highlight("PFBCOLOM.CL", "Bancolombia preferencial", "-0.02", "-20"),
+                highlight("ECOPETROL.CL", "Ecopetrol", "180"),
+                highlight("PFBCOLOM.CL", "Bancolombia preferencial", "-20"),
                 new BigDecimal("20"),
                 new BigDecimal("220"),
-                new BigDecimal("0.11"),
                 new BigDecimal("0.09"),
                 new BigDecimal("2000"),
                 new BigDecimal("1000"),
@@ -47,8 +45,6 @@ class PortfolioReportHtmlRendererTest {
                 List.of(new PortfolioReportData.AssetValue("ECOPETROL.CL", "Ecopetrol", new BigDecimal("20"))),
                 List.of(new PortfolioReportData.Allocation(
                         "ECOPETROL.CL", "Ecopetrol", new BigDecimal("0.75"), null)),
-                List.of(new PortfolioReportData.Allocation(
-                        "Energía", "Energía", new BigDecimal("0.75"), null)),
                 true,
                 0,
                 0, null, List.of());
@@ -82,13 +78,13 @@ class PortfolioReportHtmlRendererTest {
         var point = new PortfolioReportData.ChartPoint(
                 LocalDate.of(2026, 1, 16), new BigDecimal("2200"), new BigDecimal("2000"));
         var data = new PortfolioReportData(
-                1L, "Portafolio de prueba", LocalDate.of(2026, 1, 5), LocalDate.of(2026, 1, 16),
+                "Portafolio de prueba", LocalDate.of(2026, 1, 5), LocalDate.of(2026, 1, 16),
                 LocalDate.of(2026, 1, 2), LocalDate.of(2026, 1, 16), "COP",
                 new BigDecimal("200"), new BigDecimal("0.10"),
-                highlight("ECOPETROL.CL", "Ecopetrol", "0.10", "180"), null,
-                new BigDecimal("20"), new BigDecimal("220"), new BigDecimal("0.11"),
+                highlight("ECOPETROL.CL", "Ecopetrol", "180"), null,
+                new BigDecimal("20"), new BigDecimal("220"),
                 new BigDecimal("0.09"), new BigDecimal("2000"), new BigDecimal("1000"), new BigDecimal("2200"),
-                0, List.of(), List.of(point), List.of(), List.of(), List.of(), List.of(), true, 0, 0, null, List.of());
+                0, List.of(), List.of(point), List.of(), List.of(), List.of(), true, 0, 0, null, List.of());
 
         var html = renderer.render(data, new PortfolioReportTemplateModel.Note(
                 "Lo más importante de este periodo",
@@ -109,8 +105,7 @@ class PortfolioReportHtmlRendererTest {
                 .doesNotContain("th:text", "th:if", "${report");
     }
 
-    private PortfolioReportData.AssetHighlight highlight(String ticker, String name, String rate, String amount) {
-        return new PortfolioReportData.AssetHighlight(
-                ticker, name, new BigDecimal(rate), new BigDecimal(amount), null);
+    private PortfolioReportData.AssetHighlight highlight(String ticker, String name, String amount) {
+        return new PortfolioReportData.AssetHighlight(ticker, name, new BigDecimal(amount), null);
     }
 }

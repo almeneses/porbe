@@ -8,7 +8,6 @@ import java.util.List;
 
 /** Datos financieros normalizados que alimentan todos los formatos del informe. */
 public record PortfolioReportData(
-        Long portfolioId,
         String portfolioName,
         LocalDate from,
         LocalDate to,
@@ -21,7 +20,6 @@ public record PortfolioReportData(
         AssetHighlight worstPeriodImpact,
         BigDecimal accumulatedDividends,
         BigDecimal accumulatedGain,
-        BigDecimal accumulatedReturn,
         BigDecimal timeWeightedReturn,
         BigDecimal netContributions,
         BigDecimal cashBalance,
@@ -32,22 +30,21 @@ public record PortfolioReportData(
         List<AssetValue> gainsByAsset,
         List<AssetValue> dividendsByAsset,
         List<Allocation> assetAllocation,
-        List<Allocation> sectorAllocation,
         boolean valuationComplete,
         int provisionalPrices,
         int unpricedPositions,
         PocketYield pocketYield,
         List<Allocation> pocketAllocations) {
 
-    /** Activo destacado por valorización del periodo o rentabilidad acumulada. */
-    public record AssetHighlight(String ticker, String name, BigDecimal rate, BigDecimal amount, byte[] icon) {
+    /** Acción que más sumó o restó al resultado del periodo, con el monto de su aporte. */
+    public record AssetHighlight(String ticker, String name, BigDecimal amount, byte[] icon) {
     }
 
     /** Monto acumulado asociado a una acción dentro del informe. */
     public record AssetValue(String ticker, String name, BigDecimal amount) {
     }
 
-    /** Participación de una acción, sector o grupo de bolsillos dentro del valor invertido. */
+    /** Participación de una acción o grupo de bolsillos dentro del valor invertido. */
     public record Allocation(String key, String name, BigDecimal rate, byte[] icon) {
 
         Allocation withRate(BigDecimal newRate) {

@@ -141,15 +141,16 @@ public class PortfolioReportCalculator {
             gainsByAsset.sort(Comparator.comparing(AssetValue::amount).reversed());
             dividendsByAsset.sort(Comparator.comparing((AssetValue value) -> value.amount().abs()).reversed());
         }
-        var stockTotal = sum(end.positions().stream()
+        var stocks = end.positions().stream()
                 .filter(this::includedInAllocation)
-                .map(PortfolioWeeklyPositionResponse::marketValue));
+                .sorted(Comparator.comparing(PortfolioWeeklyPositionResponse::marketValue).reversed())
+                .toList();
+        var stockTotal = sum(stocks.stream().map(PortfolioWeeklyPositionResponse::marketValue));
         var provisionalPrices = (int) end.positions().stream()
                 .filter(position -> position.quantity().signum() != 0 && position.provisionalPrice())
                 .count();
 
         return new PortfolioReportData(
-                portfolio.getId(),
                 portfolio.getName(),
                 from,
                 to,
@@ -162,7 +163,6 @@ public class PortfolioReportCalculator {
                 impacts.stream().filter(value -> value.amount().signum() < 0).min(byImpact).orElse(null),
                 end.dividends(),
                 end.totalGain(),
-                end.returnRate(),
                 end.timeWeightedReturn(),
                 end.netContributions(),
                 end.cashBalance(),
@@ -172,8 +172,7 @@ public class PortfolioReportCalculator {
                 chart,
                 gainsByAsset,
                 dividendsByAsset,
-                assetAllocation(end.positions(), icons),
-                sectorAllocation(end.positions()),
+                assetAllocation(stocks, stockTotal, icons),
                 end.valuationComplete() && provisionalPrices == 0 && end.timeWeightedReturn() != null,
                 provisionalPrices,
                 end.unpricedPositions(),
@@ -194,7 +193,7 @@ public class PortfolioReportCalculator {
         return groups.stream().map(group -> new Allocation(
                 "POCKET-" + group.currency(),
                 group.name(),
-                total.signum() == 0 ? BigDecimal.ZERO : group.value().divide(total, RATE_SCALE, RoundingMode.HALF_UP),
+                total.signum() == 0 ? BigDecimal.ZERO : share(group.value(), total),
                 null)).toList();
     }
 
@@ -266,34 +265,7 @@ public class PortfolioReportCalculator {
         }
         var impact = zeroIfNull(end == null ? null : end.totalGain())
                 .subtract(zeroIfNull(start == null ? null : start.totalGain()));
-        var priceChange = start == null || end == null || start.closePrice() == null || end.closePrice() == null
-                || start.closePrice().signum() == 0
-                ? BigDecimal.ZERO
-                : end.closePrice().divide(start.closePrice(), RATE_SCALE, RoundingMode.HALF_UP)
-                        .subtract(BigDecimal.ONE);
-        var name = end != null ? end.name() : start.name();
-        return new AssetHighlight(ticker, name, rate(priceChange), roundMoney(impact), icon);
-    }
-
-    private List<Allocation> assetAllocation(List<PortfolioWeeklyPositionResponse> positions, Map<String, byte[]> icons) {
-        return allocations(positions.stream()
-                .filter(this::includedInAllocation)
-                .map(position -> new Candidate(
-                        position.ticker(), position.name(), position.marketValue(), icons.get(position.ticker()))),
-                "Otras acciones");
-    }
-
-    private List<Allocation> sectorAllocation(List<PortfolioWeeklyPositionResponse> positions) {
-        var grouped = positions.stream()
-                .filter(this::includedInAllocation)
-                .collect(Collectors.groupingBy(
-                        position -> position.sector() == null || position.sector().isBlank()
-                                ? "Sin clasificar"
-                                : position.sector(),
-                        Collectors.reducing(BigDecimal.ZERO, PortfolioWeeklyPositionResponse::marketValue, BigDecimal::add)));
-        return allocations(grouped.entrySet().stream()
-                .map(entry -> new Candidate(entry.getKey(), entry.getKey(), entry.getValue(), null)),
-                "Otros sectores");
+        return new AssetHighlight(ticker, end != null ? end.name() : start.name(), roundMoney(impact), icon);
     }
 
     private boolean includedInAllocation(PortfolioWeeklyPositionResponse position) {
@@ -303,23 +275,18 @@ public class PortfolioReportCalculator {
                 && position.marketValue().signum() > 0;
     }
 
-    /** Conserva los cuatro grupos principales y reúne el resto para mantener el informe legible. */
-    private List<Allocation> allocations(Stream<Candidate> values, String remainderName) {
-        var candidates = values.sorted(Comparator.comparing(Candidate::value).reversed()).toList();
-        var total = sum(candidates.stream().map(Candidate::value));
+    /** Conserva las cuatro acciones principales (ya ordenadas por valor) y reúne el resto. */
+    private List<Allocation> assetAllocation(
+            List<PortfolioWeeklyPositionResponse> stocks, BigDecimal total, Map<String, byte[]> icons) {
         if (total.signum() == 0) {
             return List.of();
         }
         var result = new ArrayList<Allocation>();
-        candidates.stream().limit(4).forEach(candidate -> result.add(new Allocation(
-                candidate.key(),
-                candidate.name(),
-                rate(candidate.value().divide(total, RATE_SCALE, RoundingMode.HALF_UP)),
-                candidate.icon())));
-        if (candidates.size() > 4) {
-            var remainder = sum(candidates.stream().skip(4).map(Candidate::value));
-            result.add(new Allocation(
-                    "OTROS", remainderName, rate(remainder.divide(total, RATE_SCALE, RoundingMode.HALF_UP)), null));
+        stocks.stream().limit(4).forEach(stock -> result.add(new Allocation(
+                stock.ticker(), stock.name(), share(stock.marketValue(), total), icons.get(stock.ticker()))));
+        if (stocks.size() > 4) {
+            var remainder = sum(stocks.stream().skip(4).map(PortfolioWeeklyPositionResponse::marketValue));
+            result.add(new Allocation("OTROS", "Otras acciones", share(remainder, total), null));
         }
         return List.copyOf(result);
     }
@@ -374,10 +341,12 @@ public class PortfolioReportCalculator {
         return value == null ? BigDecimal.ZERO : value;
     }
 
+    private static BigDecimal share(BigDecimal value, BigDecimal total) {
+        return rate(value.divide(total, RATE_SCALE, RoundingMode.HALF_UP));
+    }
+
     private static BigDecimal rate(BigDecimal value) {
         return value.setScale(RATE_SCALE, RoundingMode.HALF_UP);
     }
 
-    private record Candidate(String key, String name, BigDecimal value, byte[] icon) {
-    }
 }

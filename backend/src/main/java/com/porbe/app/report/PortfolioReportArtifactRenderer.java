@@ -43,7 +43,7 @@ public class PortfolioReportArtifactRenderer {
      * Abre el documento procesado (con el comentario opcional) en una página aislada y obtiene
      * ambos formatos del mismo árbol HTML. El alto del PDF se adapta al contenido real de la plantilla.
      */
-    public PortfolioReportArtifacts render(PortfolioReportData data, PortfolioReportTemplateModel.Note note) {
+    public Artifacts render(PortfolioReportData data, PortfolioReportTemplateModel.Note note) {
         var html = htmlRenderer.render(data, note);
         try (var playwright = Playwright.create();
              var browser = playwright.chromium().launch(launchOptions())) {
@@ -67,7 +67,7 @@ public class PortfolioReportArtifactRenderer {
                     .setPreferCSSPageSize(true)
                     .setPrintBackground(true)
                     .setTagged(true));
-            return new PortfolioReportArtifacts(image, pdf);
+            return new Artifacts(image, pdf);
         } catch (PlaywrightException exception) {
             throw new IllegalStateException(
                     "No fue posible abrir Chromium para renderizar el informe HTML.", exception);
@@ -96,5 +96,9 @@ public class PortfolioReportArtifactRenderer {
             return null;
         }
         return LOCAL_BROWSER_CANDIDATES.stream().filter(Files::isExecutable).findFirst().orElse(null);
+    }
+
+    /** Archivos resultantes de una única composición gráfica. */
+    public record Artifacts(byte[] image, byte[] pdf) {
     }
 }

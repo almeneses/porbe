@@ -22,12 +22,12 @@ public class PortfolioReportDeliveryProvider {
         this.properties = properties;
     }
 
-    public PortfolioReportDeliveryResult deliver(PortfolioReport report, String recipient) {
+    public Result deliver(PortfolioReport report, String recipient) {
         if (!configured()) {
-            return new PortfolioReportDeliveryResult("NOT_CONFIGURED", DISABLED_MESSAGE);
+            return new Result("NOT_CONFIGURED", DISABLED_MESSAGE);
         }
         if (recipient == null || recipient.isBlank()) {
-            return new PortfolioReportDeliveryResult("NOT_CONFIGURED", "Configura al menos un destinatario activo.");
+            return new Result("NOT_CONFIGURED", "Configura al menos un destinatario activo.");
         }
         if (report.getImageData() == null || report.getImageData().length == 0) {
             throw new WhatsAppDeliveryException("El informe todavía no tiene una imagen lista para enviar.");
@@ -35,7 +35,7 @@ public class PortfolioReportDeliveryProvider {
         var caption = "Informe de " + report.getPortfolioName() + " · "
                 + report.getFrom().format(CAPTION_DATE) + " al " + report.getTo().format(CAPTION_DATE);
         client.send(recipient.trim(), caption, report.filename("png"), report.getImageData());
-        return new PortfolioReportDeliveryResult("SENT", "Informe enviado por WhatsApp Web.");
+        return new Result("SENT", "Informe enviado por WhatsApp Web.");
     }
 
     public boolean configured() {
@@ -55,5 +55,9 @@ public class PortfolioReportDeliveryProvider {
     public WhatsAppConnectionStatus resetSession() {
         if (!configured()) throw new WhatsAppDeliveryException(DISABLED_MESSAGE);
         return client.resetSession();
+    }
+
+    /** Resultado de la entrega a un destinatario: SENT o NOT_CONFIGURED con su mensaje. */
+    public record Result(String status, String message) {
     }
 }
