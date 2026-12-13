@@ -2,6 +2,7 @@ package com.porbe.app.report;
 
 import com.porbe.app.market.MarketDataSyncService;
 import com.porbe.app.operation.PortfolioOperationRepository;
+import com.porbe.app.portfolio.PortfolioService;
 import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
@@ -20,7 +21,7 @@ public class PortfolioReportScheduledJob {
     private final PortfolioReportScheduleService scheduleService;
     private final MarketDataSyncService marketDataSyncService;
     private final PortfolioReportService reportService;
-    private final com.porbe.app.portfolio.PortfolioService portfolioService;
+    private final PortfolioService portfolioService;
     private final PortfolioOperationRepository operationRepository;
     private final Clock clock;
 
@@ -28,7 +29,7 @@ public class PortfolioReportScheduledJob {
             PortfolioReportScheduleService scheduleService,
             MarketDataSyncService marketDataSyncService,
             PortfolioReportService reportService,
-            com.porbe.app.portfolio.PortfolioService portfolioService,
+            PortfolioService portfolioService,
             PortfolioOperationRepository operationRepository,
             Clock clock) {
         this.scheduleService = scheduleService;

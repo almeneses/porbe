@@ -101,7 +101,7 @@ public class PortfolioReportTemplateModel {
             result.add(new Breakdown(
                     allocation.key(),
                     allocation.name(),
-                    new DecimalFormat("0.#", DecimalFormatSymbols.getInstance(SPANISH)).format(percentage) + "%",
+                    decimal("0.#", percentage) + "%",
                     CHART_COLORS[index % CHART_COLORS.length],
                     String.format(Locale.ROOT, "%.4f %.4f", rate * 100, (1 - rate) * 100),
                     String.format(Locale.ROOT, "%.4f", -offset * 100),
@@ -180,7 +180,7 @@ public class PortfolioReportTemplateModel {
         if (movement.quantity() == null) {
             return compactMoney(movement.totalAmount());
         }
-        return quantity(movement.quantity())
+        return decimal("#,##0.##", movement.quantity())
                 + (movement.type().toLowerCase(SPANISH).endsWith("usd") ? " USD · " : " acciones · ")
                 + compactMoney(movement.totalAmount()) + " " + movement.currency();
     }
@@ -210,7 +210,7 @@ public class PortfolioReportTemplateModel {
     }
 
     public String money(BigDecimal value, String currency) {
-        var formatted = new DecimalFormat("#,##0", DecimalFormatSymbols.getInstance(SPANISH)).format(value);
+        var formatted = decimal("#,##0", value);
         return "COP".equals(currency) ? "$ " + formatted : currency + " " + formatted;
     }
 
@@ -222,15 +222,14 @@ public class PortfolioReportTemplateModel {
                 : absolute.compareTo(ONE_THOUSAND) >= 0 ? ONE_THOUSAND : BigDecimal.ONE;
         var suffix = divisor.equals(ONE_MILLION) ? " M" : divisor.compareTo(BigDecimal.ONE) > 0 ? " mil" : "";
         var amount = safeValue.divide(divisor, 1, RoundingMode.HALF_UP);
-        return "$ " + new DecimalFormat("#,##0.#", DecimalFormatSymbols.getInstance(SPANISH)).format(amount) + suffix;
+        return "$ " + decimal("#,##0.#", amount) + suffix;
     }
 
     public String percent(BigDecimal value) {
         if (value == null) {
             return "N/D";
         }
-        return new DecimalFormat("0.00", DecimalFormatSymbols.getInstance(SPANISH))
-                .format(value.multiply(BigDecimal.valueOf(100))) + "%";
+        return decimal("0.00", value.multiply(BigDecimal.valueOf(100))) + "%";
     }
 
     public String signedPercent(BigDecimal value) {
@@ -259,8 +258,9 @@ public class PortfolioReportTemplateModel {
         return (value.signum() > 0 ? "+" : value.signum() < 0 ? "-" : "") + formatted;
     }
 
-    private String quantity(BigDecimal value) {
-        return new DecimalFormat("#,##0.##", DecimalFormatSymbols.getInstance(SPANISH)).format(value);
+    /** Número con separadores colombianos (punto de miles, coma decimal). */
+    private String decimal(String pattern, BigDecimal value) {
+        return new DecimalFormat(pattern, DecimalFormatSymbols.getInstance(SPANISH)).format(value);
     }
 
     private String capitalize(String value) {
