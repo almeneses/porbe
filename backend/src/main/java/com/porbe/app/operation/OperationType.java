@@ -1,6 +1,7 @@
 package com.porbe.app.operation;
 
 import java.text.Normalizer;
+import java.util.Arrays;
 import java.util.Locale;
 import java.util.Optional;
 
@@ -34,21 +35,16 @@ public enum OperationType {
         return cashSign;
     }
 
+    /** Reconoce la etiqueta sin importar mayúsculas, tildes ni espacios externos ("Depósito" = "deposito"). */
     public static Optional<OperationType> fromSpreadsheet(String value) {
         if (value == null || value.isBlank()) {
             return Optional.empty();
         }
-        var normalized = Normalizer.normalize(value.trim().toLowerCase(Locale.ROOT), Normalizer.Form.NFD)
-                .replaceAll("\\p{M}", "");
-        return switch (normalized) {
-            case "compra" -> Optional.of(COMPRA);
-            case "venta" -> Optional.of(VENTA);
-            case "dividendo" -> Optional.of(DIVIDENDO);
-            case "deposito" -> Optional.of(DEPOSITO);
-            case "retiro" -> Optional.of(RETIRO);
-            case "compra usd" -> Optional.of(COMPRA_USD);
-            case "venta usd" -> Optional.of(VENTA_USD);
-            default -> Optional.empty();
-        };
+        var normalized = normalize(value);
+        return Arrays.stream(values()).filter(type -> normalize(type.label).equals(normalized)).findFirst();
+    }
+
+    private static String normalize(String value) {
+        return Normalizer.normalize(value.trim().toLowerCase(Locale.ROOT), Normalizer.Form.NFD).replaceAll("\\p{M}", "");
     }
 }

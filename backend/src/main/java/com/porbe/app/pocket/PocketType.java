@@ -1,5 +1,6 @@
 package com.porbe.app.pocket;
 
+import java.util.Arrays;
 import java.util.Locale;
 import java.util.Optional;
 
@@ -18,14 +19,10 @@ public enum PocketType {
         return label;
     }
 
+    /** Acepta el nombre del tipo sin importar mayúsculas ni espacios externos. */
     public static Optional<PocketType> from(String value) {
-        if (value == null || value.isBlank()) {
-            return Optional.empty();
-        }
-        return switch (value.trim().toUpperCase(Locale.ROOT)) {
-            case "BOLSILLO" -> Optional.of(BOLSILLO);
-            case "CDT" -> Optional.of(CDT);
-            default -> Optional.empty();
-        };
+        return value == null ? Optional.empty() : Arrays.stream(values())
+                .filter(type -> type.name().equals(value.trim().toUpperCase(Locale.ROOT)))
+                .findFirst();
     }
 }

@@ -1,5 +1,6 @@
 package com.porbe.app.portfolio;
 
+import com.porbe.app.auth.ApiException;
 import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,8 +28,8 @@ public class PortfolioService {
         if (portfolioId == null) {
             return getOrCreateDefaultPortfolio();
         }
-        return portfolioRepository.findById(portfolioId)
-                .orElseThrow(() -> new PortfolioNotFoundException("El portafolio seleccionado no existe."));
+        return portfolioRepository.findById(portfolioId).orElseThrow(
+                () -> ApiException.notFound("PORTAFOLIO_NO_ENCONTRADO", "El portafolio seleccionado no existe."));
     }
 
     @Transactional(readOnly = true)

@@ -67,30 +67,27 @@ public final class PortfolioPocketPerformance {
             Function<LocalDate, MarketPriceDaily> fxAtDate,
             String baseCurrency) {
         var inBase = pocket.getCurrency().equalsIgnoreCase(baseCurrency);
-        var opened = inBase ? null : fx(pocket.getStartDate(), fxAtDate);
-        if (!inBase && opened == null) {
-            return null;
-        }
         var closed = pocket.isClosed();
-        var closedFx = closed && !inBase ? fx(pocket.closedDate(), fxAtDate) : null;
-        if (closed && !inBase && closedFx == null) {
-            return null;
-        }
         var valuationDate = closed ? pocket.closedDate() : date;
-        var endDate = closed
-                ? (pocket.closedDate().isBefore(pocket.maturityDate()) ? pocket.closedDate() : pocket.maturityDate())
-                : pocket.maturityDate();
-        var todayFx = inBase ? null : (closed ? closedFx : fx(date, fxAtDate));
-        if (!inBase && todayFx == null) {
-            return null;
+        // Tasa USD/COP al abrir y a la fecha de valoración (la del cierre si ya cerró); en pesos vale 1.
+        var openingFx = BigDecimal.ONE;
+        var fxRate = BigDecimal.ONE;
+        if (!inBase) {
+            var opened = fxAtDate.apply(pocket.getStartDate());
+            var current = opened == null ? null : fxAtDate.apply(valuationDate);
+            if (current == null) {
+                return null;
+            }
+            openingFx = opened.getClose();
+            fxRate = current.getClose();
         }
-        var invested = inBase ? pocket.getPrincipal() : pocket.getPrincipal().multiply(opened.getClose());
-        var value = inBase
-                ? pocket.balanceAt(valuationDate)
-                : pocket.balanceAt(valuationDate).multiply(todayFx.getClose());
-        var nominal = closed ? pocket.yieldAt(pocket.closedDate()) : pocket.yieldAt(date);
+        var endDate = closed && pocket.closedDate().isBefore(pocket.maturityDate())
+                ? pocket.closedDate() : pocket.maturityDate();
+        var invested = pocket.getPrincipal().multiply(openingFx);
+        var value = pocket.balanceAt(valuationDate).multiply(fxRate);
+        var nominal = pocket.yieldAt(valuationDate);
         var result = value.subtract(invested);
-        var income = inBase ? nominal : nominal.multiply(todayFx.getClose());
+        var income = nominal.multiply(fxRate);
         var localReturn = rate(nominal, pocket.getPrincipal());
         var baseReturn = rate(result, invested);
         return new Row(
@@ -166,10 +163,6 @@ public final class PortfolioPocketPerformance {
         var result = rows.stream().map(Row::result).reduce(BigDecimal.ZERO, BigDecimal::add);
         var invested = rows.stream().map(Row::invested).reduce(BigDecimal.ZERO, BigDecimal::add);
         return rate(result, invested);
-    }
-
-    private static MarketPriceDaily fx(LocalDate date, Function<LocalDate, MarketPriceDaily> fxAtDate) {
-        return date == null ? null : fxAtDate.apply(date);
     }
 
     private static BigDecimal rate(BigDecimal gain, BigDecimal invested) {

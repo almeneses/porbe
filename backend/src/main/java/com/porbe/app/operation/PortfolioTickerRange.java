@@ -2,10 +2,6 @@ package com.porbe.app.operation;
 
 import java.time.LocalDate;
 
-/** Proyección de la primera operación y el nombre conocido de cada ticker. */
-public interface PortfolioTickerRange {
-
-    String getTicker();
-
-    LocalDate getFirstOperationDate();
+/** Primera operación de cada ticker: define desde cuándo hacen falta sus precios. */
+public record PortfolioTickerRange(String ticker, LocalDate firstOperationDate) {
 }

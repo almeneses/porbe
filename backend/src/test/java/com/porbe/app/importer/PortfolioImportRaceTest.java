@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.porbe.app.auth.ApiException;
 import com.porbe.app.operation.OperationRules;
 import com.porbe.app.operation.PortfolioOperationRepository;
 import com.porbe.app.portfolio.Portfolio;
@@ -39,7 +40,8 @@ class PortfolioImportRaceTest {
                 5000);
 
         assertThatThrownBy(() -> service.importWorkbook(1L, workbook(), "admin"))
-                .isInstanceOf(DuplicateImportException.class);
+                .isInstanceOf(ApiException.class)
+                .hasMessage("Este archivo ya fue importado anteriormente.");
     }
 
     private MockMultipartFile workbook() throws IOException {

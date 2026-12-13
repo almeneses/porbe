@@ -1,7 +1,9 @@
 package com.porbe.app.market;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -64,4 +66,38 @@ public interface MarketPriceDailyRepository extends JpaRepository<MarketPriceDai
             MarketInstrument instrument, LocalDate cutoff);
 
     long countByInstrument(MarketInstrument instrument);
+
+    /** Cierres de varios instrumentos en una sola consulta, sin hidratar entidades. */
+    @Query("""
+            select new com.porbe.app.market.MarketPriceDailyRepository$PricePoint(
+                price.instrument.ticker, price.priceDate, price.close, price.finalClose, price.source)
+            from MarketPriceDaily price
+            where price.instrument in :instruments and price.priceDate <= :to
+            """)
+    List<PricePoint> findPricePoints(Collection<MarketInstrument> instruments, LocalDate to);
+
+    /** Cierres de los instrumentos en las fechas dadas; sirve para traer el último de cada uno. */
+    @Query("""
+            select new com.porbe.app.market.MarketPriceDailyRepository$PricePoint(
+                price.instrument.ticker, price.priceDate, price.close, price.finalClose, price.source)
+            from MarketPriceDaily price
+            where price.instrument in :instruments and price.priceDate in :dates
+            """)
+    List<PricePoint> findPricePointsOn(Collection<MarketInstrument> instruments, Collection<LocalDate> dates);
+
+    /** Último día y días guardados de cada instrumento, agregados en una sola consulta. */
+    @Query("""
+            select new com.porbe.app.market.MarketPriceDailyRepository$PriceCoverage(
+                price.instrument.ticker, max(price.priceDate), count(price))
+            from MarketPriceDaily price
+            where price.instrument in :instruments
+            group by price.instrument.ticker
+            """)
+    List<PriceCoverage> findCoverage(Collection<MarketInstrument> instruments);
+
+    record PricePoint(String ticker, LocalDate priceDate, BigDecimal close, Boolean finalClose, String source) {
+    }
+
+    record PriceCoverage(String ticker, LocalDate lastPriceDate, Long storedDays) {
+    }
 }

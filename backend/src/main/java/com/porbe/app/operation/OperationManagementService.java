@@ -1,19 +1,22 @@
 package com.porbe.app.operation;
 
+import com.porbe.app.auth.ApiException;
 import com.porbe.app.importer.ImportBatch;
 import com.porbe.app.importer.ImportBatchRepository;
 import com.porbe.app.importer.ImportSourceType;
+import com.porbe.app.operation.OperationAuditRepository.OperationAuditResponse;
+import com.porbe.app.operation.OperationRules.FieldError;
+import com.porbe.app.portfolio.Portfolio;
 import com.porbe.app.portfolio.PortfolioService;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.LinkedHashMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.core.JacksonException;
@@ -47,18 +50,14 @@ public class OperationManagementService {
         this.objectMapper = objectMapper;
     }
 
+    /** Lista del movimiento más reciente al más antiguo; la consistencia se calcula sobre todo el libro. */
     @Transactional
     public OperationsResponse list(Long portfolioId, OperationFilter filter) {
         validateRange(filter);
-        var portfolio = portfolioService.getPortfolio(portfolioId);
-        var allOperations = operationRepository.findAllByPortfolioOrderByDateAscIdAsc(portfolio);
+        var allOperations = operationRepository.findAllByPortfolioOrderByDateAscIdAsc(
+                portfolioService.getPortfolio(portfolioId));
         var consistency = consistencyByOperation(allOperations);
-        var filtered = allOperations.stream()
-                .filter(operation -> matches(operation, filter))
-                .sorted(Comparator.comparing(PortfolioOperation::getDate)
-                        .thenComparing(PortfolioOperation::getId)
-                        .reversed())
-                .toList();
+        var filtered = allOperations.stream().filter(operation -> matches(operation, filter)).toList().reversed();
         var responses = filtered.stream()
                 .limit(MAX_RESPONSE_ROWS)
                 .map(operation -> toResponse(operation, consistency.get(operation.getId())))
@@ -71,87 +70,33 @@ public class OperationManagementService {
         var data = validated(request);
         var portfolio = portfolioService.getPortfolio(portfolioId);
         var batch = importBatchRepository.save(new ImportBatch(
-                portfolio,
-                "Operación manual",
-                "manual-" + UUID.randomUUID(),
-                1,
-                username,
-                ImportSourceType.MANUAL));
-        var operation = new PortfolioOperation(
-                portfolio,
-                batch,
-                data.date(),
-                data.type(),
-                data.ticker(),
-                data.name(),
-                data.quantity(),
-                data.unitPrice(),
-                data.commission(),
-                data.totalAmount(),
-                data.notes());
-        operation.setCurrency(data.currency());
-        operation = operationRepository.saveAndFlush(operation);
-        auditRepository.save(new OperationAudit(
-                portfolio,
-                operation.getId(),
-                batch.getId(),
-                OperationAuditAction.CREATED,
-                username,
-                "Creó manualmente " + operationLabel(operation) + ".",
-                null,
-                json(OperationSnapshot.from(operation))));
+                portfolio, "Operación manual", "manual-" + UUID.randomUUID(), 1, username, ImportSourceType.MANUAL));
+        var operation = operationRepository.saveAndFlush(PortfolioOperation.from(portfolio, batch, data));
+        audit(operation, OperationAuditAction.CREATED, username, "Creó manualmente " + operationLabel(operation) + ".",
+                null, json(OperationSnapshot.from(operation)));
         return toResponseWithConsistency(operation);
     }
 
     @Transactional
     public OperationResponse update(Long portfolioId, Long id, OperationRequest request, String username) {
-        var portfolio = portfolioService.getPortfolio(portfolioId);
-        var operation = findOperation(id, portfolio);
+        var operation = findOperation(id, portfolioService.getPortfolio(portfolioId));
         var previous = json(OperationSnapshot.from(operation));
-        var data = validated(request);
-        operation.update(
-                data.date(),
-                data.type(),
-                data.ticker(),
-                data.name(),
-                data.quantity(),
-                data.unitPrice(),
-                data.commission(),
-                data.totalAmount(),
-                data.notes(),
-                username);
-        operation.setCurrency(data.currency());
+        operation.update(validated(request), username);
         operationRepository.saveAndFlush(operation);
-        auditRepository.save(new OperationAudit(
-                portfolio,
-                operation.getId(),
-                operation.getImportBatch().getId(),
-                OperationAuditAction.UPDATED,
-                username,
-                "Modificó " + operationLabel(operation) + ".",
-                previous,
-                json(OperationSnapshot.from(operation))));
+        audit(operation, OperationAuditAction.UPDATED, username, "Modificó " + operationLabel(operation) + ".",
+                previous, json(OperationSnapshot.from(operation)));
         return toResponseWithConsistency(operation);
     }
 
     @Transactional
     public void delete(Long portfolioId, Long id, String username) {
-        var portfolio = portfolioService.getPortfolio(portfolioId);
-        var operation = findOperation(id, portfolio);
+        var operation = findOperation(id, portfolioService.getPortfolio(portfolioId));
         var batch = operation.getImportBatch();
-        auditRepository.save(new OperationAudit(
-                portfolio,
-                operation.getId(),
-                batch.getId(),
-                OperationAuditAction.DELETED,
-                username,
-                "Eliminó " + operationLabel(operation) + ".",
-                json(OperationSnapshot.from(operation)),
-                null));
+        audit(operation, OperationAuditAction.DELETED, username, "Eliminó " + operationLabel(operation) + ".",
+                json(OperationSnapshot.from(operation)), null);
         operationRepository.delete(operation);
         operationRepository.flush();
-        if (batch.getSourceType() == ImportSourceType.MANUAL
-                && operationRepository.countByImportBatch(batch) == 0) {
+        if (batch.getSourceType() == ImportSourceType.MANUAL && operationRepository.countByImportBatch(batch) == 0) {
             importBatchRepository.delete(batch);
         }
     }
@@ -159,7 +104,8 @@ public class OperationManagementService {
     @Transactional
     public List<OperationBatchResponse> importedBatches(Long portfolioId) {
         var portfolio = portfolioService.getPortfolio(portfolioId);
-        return importBatchRepository.findAllByPortfolioAndSourceTypeOrderByImportedAtDesc(portfolio, ImportSourceType.IMPORT).stream()
+        return importBatchRepository.findAllByPortfolioAndSourceTypeOrderByImportedAtDesc(portfolio, ImportSourceType.IMPORT)
+                .stream()
                 .map(batch -> new OperationBatchResponse(
                         batch.getId(),
                         batch.getSourceFilename(),
@@ -174,15 +120,14 @@ public class OperationManagementService {
     public void revertBatch(Long portfolioId, Long id, String username) {
         var portfolio = portfolioService.getPortfolio(portfolioId);
         var batch = importBatchRepository.findById(id)
-                .orElseThrow(() -> new OperationResourceNotFoundException("La importación ya no existe."));
+                .orElseThrow(() -> notFound("La importación ya no existe."));
         if (!batch.getPortfolio().getId().equals(portfolio.getId())) {
-            throw new OperationResourceNotFoundException("La importación no pertenece al portafolio seleccionado.");
+            throw notFound("La importación no pertenece al portafolio seleccionado.");
         }
         if (batch.getSourceType() != ImportSourceType.IMPORT) {
             throw new IllegalArgumentException("Solo se pueden revertir lotes importados desde Excel.");
         }
         var operations = operationRepository.findAllByImportBatchOrderByDateAscIdAsc(batch);
-        var snapshot = json(operations.stream().map(OperationSnapshot::from).toList());
         auditRepository.save(new OperationAudit(
                 portfolio,
                 null,
@@ -190,7 +135,7 @@ public class OperationManagementService {
                 OperationAuditAction.BATCH_REVERTED,
                 username,
                 "Revirtió " + batch.getSourceFilename() + " con " + operations.size() + " operaciones.",
-                snapshot,
+                json(operations.stream().map(OperationSnapshot::from).toList()),
                 null));
         operationRepository.deleteAllByImportBatch(batch);
         operationRepository.flush();
@@ -199,10 +144,7 @@ public class OperationManagementService {
 
     @Transactional(readOnly = true)
     public List<OperationAuditResponse> auditTrail(Long portfolioId) {
-        var portfolio = portfolioService.getPortfolio(portfolioId);
-        return auditRepository.findTop100ByPortfolioOrderByCreatedAtDescIdDesc(portfolio).stream()
-                .map(OperationAuditResponse::from)
-                .toList();
+        return auditRepository.findTop100ByPortfolioOrderByCreatedAtDescIdDesc(portfolioService.getPortfolio(portfolioId));
     }
 
     @Transactional
@@ -214,85 +156,67 @@ public class OperationManagementService {
                 .toList();
     }
 
-    public OperationsResponse list(OperationFilter filter) {
-        return list(null, filter);
-    }
-
-    public OperationResponse create(OperationRequest request, String username) {
-        return create(null, request, username);
-    }
-
-    public OperationResponse update(Long id, OperationRequest request, String username) {
-        return update(null, id, request, username);
-    }
-
-    public void delete(Long id, String username) {
-        delete(null, id, username);
-    }
-
-    public List<OperationBatchResponse> importedBatches() {
-        return importedBatches(null);
-    }
-
-    public void revertBatch(Long id, String username) {
-        revertBatch(null, id, username);
-    }
-
-    public List<OperationAuditResponse> auditTrail() {
-        return auditTrail(null);
-    }
-
-    public List<PortfolioOperation> filteredOperations(OperationFilter filter) {
-        return filteredOperations(null, filter);
-    }
-
     private OperationData validated(OperationRequest request) {
         var data = operationRules.normalize(request);
         var errors = operationRules.validate(data);
         if (!errors.isEmpty()) {
-            throw new OperationValidationException(errors);
+            var message = "Revisa los campos de la operación.";
+            throw new ApiException(HttpStatus.UNPROCESSABLE_CONTENT, message,
+                    new OperationValidationResponse("OPERACION_INVALIDA", message, List.copyOf(errors)));
         }
         return data;
     }
 
+    private void audit(
+            PortfolioOperation operation,
+            OperationAuditAction action,
+            String username,
+            String details,
+            String previousData,
+            String newData) {
+        auditRepository.save(new OperationAudit(operation.getPortfolio(), operation.getId(),
+                operation.getImportBatch().getId(), action, username, details, previousData, newData));
+    }
+
     /** Recorre todo el libro para señalar exactamente el movimiento que deja saldo negativo. */
     private Map<Long, ConsistencyState> consistencyByOperation(List<PortfolioOperation> operations) {
-        var quantities = new LinkedHashMap<String, BigDecimal>();
-        var states = new LinkedHashMap<Long, ConsistencyState>();
-        var currencies = new LinkedHashMap<String, String>();
+        var quantities = new HashMap<String, BigDecimal>();
+        var states = new HashMap<Long, ConsistencyState>();
+        var currencies = new HashMap<String, String>();
         var usdBalance = BigDecimal.ZERO;
         for (var operation : operations) {
+            var type = operation.getType();
+            var usd = "USD".equals(operation.getCurrency());
             String balanceIssue = null;
-            if (operation.getType().isExchange()) {
-                usdBalance = usdBalance.add(operation.getQuantity().multiply(BigDecimal.valueOf(-operation.getType().cashSign())));
-            } else if ("USD".equals(operation.getCurrency())) {
-                usdBalance = usdBalance.add(operation.getTotalAmount().multiply(BigDecimal.valueOf(operation.getType().cashSign())));
+            if (type.isExchange()) {
+                usdBalance = usdBalance.add(operation.getQuantity().multiply(BigDecimal.valueOf(-type.cashSign())));
+            } else if (usd) {
+                usdBalance = usdBalance.add(operation.getTotalAmount().multiply(BigDecimal.valueOf(type.cashSign())));
             }
-            if (usdBalance.signum() < 0 && (operation.getType().isExchange() || "USD".equals(operation.getCurrency()))) {
+            if (usdBalance.signum() < 0 && (type.isExchange() || usd)) {
                 balanceIssue = "Esta operación deja el saldo USD negativo. Registra o corrige la compra de dólares previa.";
                 states.put(operation.getId(), new ConsistencyState(null, balanceIssue));
             }
-            if (operation.getTicker() != null && (operation.getType() == OperationType.COMPRA
-                    || operation.getType() == OperationType.VENTA || operation.getType() == OperationType.DIVIDENDO)) {
+            if (operation.getTicker() != null
+                    && (type == OperationType.COMPRA || type == OperationType.VENTA || type == OperationType.DIVIDENDO)) {
                 var previousCurrency = currencies.putIfAbsent(normalizeTicker(operation.getTicker()), operation.getCurrency());
                 if (previousCurrency != null && !previousCurrency.equals(operation.getCurrency())) {
                     balanceIssue = "El mismo ticker tiene operaciones en monedas diferentes. Revisa la moneda.";
                     states.put(operation.getId(), new ConsistencyState(null, balanceIssue));
                 }
             }
-            if (operation.getTicker() == null
-                    || operation.getQuantity() == null
-                    || (operation.getType() != OperationType.COMPRA && operation.getType() != OperationType.VENTA)) {
+            if (operation.getTicker() == null || operation.getQuantity() == null
+                    || (type != OperationType.COMPRA && type != OperationType.VENTA)) {
                 continue;
             }
             var ticker = normalizeTicker(operation.getTicker());
             var current = quantities.getOrDefault(ticker, BigDecimal.ZERO);
-            var after = operation.getType() == OperationType.COMPRA
+            var after = type == OperationType.COMPRA
                     ? current.add(operation.getQuantity())
                     : current.subtract(operation.getQuantity());
             String issue = balanceIssue;
             if (after.signum() < 0) {
-                issue = operation.getType() == OperationType.VENTA
+                issue = type == OperationType.VENTA
                         ? "Esta venta supera la cantidad disponible y deja la posición negativa."
                         : "La posición continúa negativa después de esta compra.";
             }
@@ -318,27 +242,16 @@ public class OperationManagementService {
         if (filter == null) {
             return true;
         }
-        if (filter.from() != null && operation.getDate().isBefore(filter.from())) {
-            return false;
-        }
-        if (filter.to() != null && operation.getDate().isAfter(filter.to())) {
-            return false;
-        }
-        if (filter.type() != null && operation.getType() != filter.type()) {
-            return false;
-        }
-        if (filter.sourceType() != null
-                && operation.getImportBatch().getSourceType() != filter.sourceType()) {
-            return false;
-        }
-        if (filter.importBatchId() != null
-                && !filter.importBatchId().equals(operation.getImportBatch().getId())) {
+        if ((filter.from() != null && operation.getDate().isBefore(filter.from()))
+                || (filter.to() != null && operation.getDate().isAfter(filter.to()))
+                || (filter.type() != null && operation.getType() != filter.type())
+                || (filter.sourceType() != null && operation.getImportBatch().getSourceType() != filter.sourceType())
+                || (filter.importBatchId() != null && !filter.importBatchId().equals(operation.getImportBatch().getId()))) {
             return false;
         }
         if (filter.ticker() != null && !filter.ticker().isBlank()) {
             var expected = filter.ticker().trim().toUpperCase(Locale.ROOT);
-            return operation.getTicker() != null
-                    && normalizeTicker(operation.getTicker()).contains(expected);
+            return operation.getTicker() != null && normalizeTicker(operation.getTicker()).contains(expected);
         }
         return true;
     }
@@ -349,10 +262,13 @@ public class OperationManagementService {
         }
     }
 
-    private PortfolioOperation findOperation(Long id, com.porbe.app.portfolio.Portfolio portfolio) {
+    private PortfolioOperation findOperation(Long id, Portfolio portfolio) {
         return operationRepository.findByIdAndPortfolio(id, portfolio)
-                .orElseThrow(() -> new OperationResourceNotFoundException(
-                        "La operación no existe en el portafolio seleccionado."));
+                .orElseThrow(() -> notFound("La operación no existe en el portafolio seleccionado."));
+    }
+
+    private static ApiException notFound(String message) {
+        return ApiException.notFound("RECURSO_NO_ENCONTRADO", message);
     }
 
     private String operationLabel(PortfolioOperation operation) {
@@ -370,6 +286,34 @@ public class OperationManagementService {
         } catch (JacksonException exception) {
             throw new IllegalStateException("No fue posible registrar la trazabilidad de la operación.", exception);
         }
+    }
+
+    /** Criterios opcionales para consultar o exportar el libro de operaciones. */
+    public record OperationFilter(
+            LocalDate from,
+            LocalDate to,
+            String ticker,
+            OperationType type,
+            ImportSourceType sourceType,
+            Long importBatchId) {
+    }
+
+    /** Colección filtrada con conteo total y límite aplicado a la respuesta. */
+    public record OperationsResponse(long total, int returned, List<OperationResponse> operations) {
+    }
+
+    /** Lote importado que puede revertirse de forma atómica desde la UI. */
+    public record OperationBatchResponse(
+            Long id,
+            String sourceFilename,
+            int importedRows,
+            long currentOperations,
+            String importedBy,
+            OffsetDateTime importedAt) {
+    }
+
+    /** Respuesta estructurada para mostrar errores junto al formulario manual. */
+    public record OperationValidationResponse(String code, String message, List<FieldError> errors) {
     }
 
     private record ConsistencyState(BigDecimal quantityAfter, String issue) {
