@@ -392,6 +392,25 @@ main { padding: 0.5rem 1rem 0; }
 .chart-empty { display: flex; align-items: center; justify-content: center; height: 250px; color: var(--text-soft); font-size: 24px; }
 .chart-dates { display: flex; justify-content: space-between; margin: 7px 100px 0; color: var(--text-soft); font-size: 19px; font-weight: 600; }
 
+.pockets-card {
+    margin-top: 26px;
+    padding: 1.125rem 1.25rem;
+    break-inside: avoid;
+}
+
+.pockets-card h3 { font-family: Georgia, "Times New Roman", serif; font-size: 30px; }
+.pockets-card header p { margin-top: 4px; color: var(--text-soft); font-size: 17px; }
+.pocket-kpis { display: flex; gap: 32px; margin: 12px 0 4px; }
+.pocket-kpis div { display: flex; flex-direction: column; gap: 2px; }
+.pocket-kpis span { color: var(--text-soft); font-size: 15px; }
+.pocket-kpis strong { font-size: 26px; font-weight: 900; }
+.pocket-kpis strong.positive { color: var(--green); }
+.pocket-kpis strong.negative { color: var(--coral); }
+.pocket-table { width: 100%; margin-top: 8px; border-collapse: collapse; font-size: 16px; }
+.pocket-table th { padding: 6px 8px; color: var(--text-soft); font-size: 14px; font-weight: 700; text-align: left; }
+.pocket-table td { padding: 8px; border-top: 1px solid #e9e3d9; }
+.pocket-table td small { color: var(--text-soft); }
+
 .performance-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));

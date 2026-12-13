@@ -51,7 +51,7 @@ class PortfolioReportHtmlRendererTest {
                         "Energía", "Energía", new BigDecimal("0.75"), null)),
                 true,
                 0,
-                0);
+                0, null, List.of());
 
         var html = renderer.render(data);
 
@@ -88,7 +88,7 @@ class PortfolioReportHtmlRendererTest {
                 highlight("ECOPETROL.CL", "Ecopetrol", "0.10", "180"), null,
                 new BigDecimal("20"), new BigDecimal("220"), new BigDecimal("0.11"),
                 new BigDecimal("0.09"), new BigDecimal("2000"), new BigDecimal("1000"), new BigDecimal("2200"),
-                0, List.of(), List.of(point), List.of(), List.of(), List.of(), List.of(), true, 0, 0);
+                0, List.of(), List.of(point), List.of(), List.of(), List.of(), List.of(), true, 0, 0, null, List.of());
 
         var html = renderer.render(data, new PortfolioReportTemplateModel.Note(
                 "Lo más importante de este periodo",

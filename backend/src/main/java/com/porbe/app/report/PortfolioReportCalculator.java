@@ -8,6 +8,11 @@ import com.porbe.app.operation.PortfolioOperation;
 import com.porbe.app.operation.PortfolioOperationRepository;
 import com.porbe.app.market.MarketInstrument;
 import com.porbe.app.market.MarketInstrumentRepository;
+import com.porbe.app.market.MarketPriceDaily;
+import com.porbe.app.market.MarketPriceDailyRepository;
+import com.porbe.app.pocket.PortfolioPocket;
+import com.porbe.app.pocket.PortfolioPocketPerformance;
+import com.porbe.app.pocket.PortfolioPocketRepository;
 import com.porbe.app.portfolio.PortfolioHistoryService;
 import com.porbe.app.portfolio.PortfolioService;
 import com.porbe.app.portfolio.PortfolioWeeklyPositionResponse;
@@ -40,6 +45,8 @@ public class PortfolioReportCalculator {
     private final PortfolioService portfolioService;
     private final PortfolioOperationRepository operationRepository;
     private final MarketInstrumentRepository instrumentRepository;
+    private final MarketPriceDailyRepository priceRepository;
+    private final PortfolioPocketRepository pocketRepository;
     private final Clock clock;
     
     public PortfolioReportCalculator(
@@ -47,11 +54,15 @@ public class PortfolioReportCalculator {
             PortfolioService portfolioService,
             PortfolioOperationRepository operationRepository,
             MarketInstrumentRepository instrumentRepository,
+            MarketPriceDailyRepository priceRepository,
+            PortfolioPocketRepository pocketRepository,
             Clock clock) {
         this.historyService = historyService;
         this.portfolioService = portfolioService;
         this.operationRepository = operationRepository;
         this.instrumentRepository = instrumentRepository;
+        this.priceRepository = priceRepository;
+        this.pocketRepository = pocketRepository;
         this.clock = clock;
     }
 
@@ -114,12 +125,23 @@ public class PortfolioReportCalculator {
                 .toList();
         var gainsByAsset = new ArrayList<>(assetValues(end.positions(), PortfolioWeeklyPositionResponse::totalGain, true));
         var dividendsByAsset = new ArrayList<>(assetValues(end.positions(), PortfolioWeeklyPositionResponse::dividends, false));
-        if (end.pocketYield() != null && end.pocketYield().signum() != 0) {
-            var pocket = new PortfolioReportAssetValue("BOLSILLOS", "Bolsillos y CDTs", end.pocketYield());
-            gainsByAsset.add(pocket);
-            dividendsByAsset.add(pocket);
-            gainsByAsset.sort(Comparator.comparing(PortfolioReportAssetValue::amount).reversed());
-            dividendsByAsset.sort(Comparator.comparing(PortfolioReportAssetValue::amount).reversed());
+        var pocketRows = pocketRows(portfolioId, end.weekEnding());
+        if (!pocketRows.isEmpty()) {
+            // Cada bolsillo entra como un activo más: su rentabilidad incluye el efecto del dólar.
+            var pocketValue = pocketRows.stream()
+                    .map(PortfolioPocketPerformance.Row::value)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            var pocketResult = pocketRows.stream()
+                    .map(PortfolioPocketPerformance.Row::result)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            if (pocketValue.signum() != 0) {
+                gainsByAsset.add(new PortfolioReportAssetValue("BOLSILLOS", "Bolsillos y CDTs", roundMoney(pocketResult)));
+                if (end.pocketYield() != null && end.pocketYield().signum() != 0) {
+                    dividendsByAsset.add(new PortfolioReportAssetValue("BOLSILLOS", "Bolsillos y CDTs", end.pocketYield()));
+                }
+                gainsByAsset.sort(Comparator.comparing(PortfolioReportAssetValue::amount).reversed());
+                dividendsByAsset.sort(Comparator.comparing((PortfolioReportAssetValue value) -> value.amount().abs()).reversed());
+            }
         }
         var assetAllocation = assetAllocation(end.positions(), icons);
         var sectorAllocation = sectorAllocation(end.positions());
@@ -155,7 +177,62 @@ public class PortfolioReportCalculator {
                 sectorAllocation,
                 end.valuationComplete() && provisionalPrices == 0 && end.timeWeightedReturn() != null,
                 provisionalPrices,
-                end.unpricedPositions());
+                end.unpricedPositions(),
+                pocketYieldReport(portfolioId, end.weekEnding()),
+                pocketAllocations(pocketRows));
+    }
+
+    /**
+     * Suma cada bolsillo como una posición más para la asignación del gráfico: su valor es el
+     * capital más su rendimiento, ya en moneda base con el efecto del tipo de cambio incluido.
+     */
+    private List<PortfolioReportAllocation> pocketAllocations(List<PortfolioPocketPerformance.Row> rows) {
+        var total = rows.stream().map(PortfolioPocketPerformance.Row::value).reduce(BigDecimal.ZERO, BigDecimal::add);
+        return rows.stream().map(row -> new PortfolioReportAllocation(
+                row.ticker(),
+                "Bolsillo " + row.name() + " (" + row.currency() + ")",
+                total.signum() == 0 ? BigDecimal.ZERO
+                        : row.value().divide(total, RATE_SCALE, RoundingMode.HALF_UP),
+                null)).toList();
+    }
+
+    private PortfolioReportPocketYield pocketYieldReport(Long portfolioId, LocalDate cutoff) {
+        var portfolio = portfolioService.getPortfolio(portfolioId);
+        var pockets = pocketRepository.findAllByPortfolioOrderByStartDateAscIdAsc(portfolio);
+        var fx = fxSeries(pockets, cutoff);
+        var rows = PortfolioPocketPerformance.rows(pockets, cutoff, fx, portfolio.getBaseCurrency().toUpperCase(Locale.ROOT));
+        return new PortfolioReportPocketYield(
+                roundMoney(rows.stream().map(PortfolioPocketPerformance.Row::result).reduce(BigDecimal.ZERO, BigDecimal::add)),
+                PortfolioPocketPerformance.weightedReturn(rows),
+                rows.stream().map(row -> new PortfolioReportPocketYield.Item(
+                        row.name(), row.currency(), row.invested(), row.value(), row.result(),
+                        row.localReturn(), row.baseReturn(), row.currencyEffect(), row.open())).toList());
+    }
+
+    private List<PortfolioPocketPerformance.Row> pocketRows(Long portfolioId, LocalDate cutoff) {
+        var portfolio = portfolioService.getPortfolio(portfolioId);
+        var pockets = pocketRepository.findAllByPortfolioOrderByStartDateAscIdAsc(portfolio);
+        return PortfolioPocketPerformance.rows(
+                pockets, cutoff, fxSeries(pockets, cutoff), portfolio.getBaseCurrency().toUpperCase(Locale.ROOT));
+    }
+
+    /** Serie diaria del dólar desde la apertura del bolsillo más antiguo hasta el cierre. */
+    private Function<LocalDate, MarketPriceDaily> fxSeries(List<PortfolioPocket> pockets, LocalDate cutoff) {
+        var start = pockets.stream().map(PortfolioPocket::getStartDate).min(LocalDate::compareTo)
+                .orElse(cutoff.minusDays(1));
+        var history = new java.util.TreeMap<LocalDate, MarketPriceDaily>();
+        if (pockets.stream().anyMatch(pocket -> !"COP".equalsIgnoreCase(pocket.getCurrency()))) {
+            instrumentRepository.findAll().stream()
+                    .filter(instrument -> "COP=X".equals(instrument.getTicker()))
+                    .findFirst()
+                    .ifPresent(dollar -> priceRepository
+                            .findByInstrumentAndPriceDateBetweenOrderByPriceDateAsc(dollar, start, cutoff)
+                            .forEach(price -> history.put(price.getPriceDate(), price)));
+        }
+        return price -> {
+            var entry = history.floorEntry(price);
+            return entry == null ? null : entry.getValue();
+        };
     }
 
     private List<PortfolioReportAssetValue> assetValues(

@@ -84,7 +84,7 @@ class PortfolioReportPreviewGenerator {
                         allocation("Infraestructura", "Infraestructura", "0.17")),
                 true,
                 0,
-                0);
+                0, null, List.of());
     }
 
     private PortfolioReportAssetValue assetValue(String ticker, String name, String amount) {

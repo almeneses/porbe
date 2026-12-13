@@ -2,6 +2,7 @@ package com.porbe.app.report;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Locale;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
@@ -33,9 +34,43 @@ public class PortfolioReportHtmlRenderer {
     /** Renderiza una nota opcional, útil para vistas previas y futuros resúmenes automáticos. */
     public String render(PortfolioReportData data, PortfolioReportTemplateModel.Note note) {
         var context = new Context(SPANISH_COLOMBIA);
-        context.setVariable("report", modelFactory.create(data, note));
+        var model = modelFactory.create(data, note);
+        context.setVariable("report", model);
+        context.setVariable("assetWithPockets", assetWithPockets(data, model));
         context.setVariable("reportStyles", reportStyles());
         return templateEngine.process("reports/portfolio-report", context);
+    }
+
+    /**
+     * Asigna el 100 % del gráfico entre las acciones y cada bolsillo, que entra como un activo más.
+     * Sin bolsillos devuelve la composición original sin recomputar.
+     */
+    private List<PortfolioReportTemplateModel.Breakdown> assetWithPockets(
+            PortfolioReportData data, PortfolioReportTemplateModel model) {
+        var pocketRows = data.pocketAllocations();
+        if (pocketRows == null || pocketRows.isEmpty()) {
+            return model.assetAllocation();
+        }
+        var pocketValue = pocketRows.stream()
+                .map(PortfolioReportAllocation::rate)
+                .reduce(java.math.BigDecimal.ZERO, java.math.BigDecimal::add);
+        var shares = new java.util.ArrayList<PortfolioReportAllocation>();
+        for (var allocation : data.assetAllocation()) {
+            shares.add(new PortfolioReportAllocation(
+                    allocation.key(),
+                    allocation.name(),
+                    allocation.rate().multiply(java.math.BigDecimal.ONE.subtract(pocketValue))
+                            .setScale(8, java.math.RoundingMode.HALF_UP),
+                    allocation.icon()));
+        }
+        for (var pocket : pocketRows) {
+            shares.add(new PortfolioReportAllocation(
+                    pocket.key(), pocket.name(),
+                    pocket.rate().multiply(pocketValue).setScale(8, java.math.RoundingMode.HALF_UP),
+                    pocket.icon()));
+        }
+        shares.sort(java.util.Comparator.comparing(PortfolioReportAllocation::rate).reversed());
+        return modelFactory.breakdowns(shares);
     }
 
     /** Lee el CSS en cada render para que los ajustes locales se reflejen sin recompilar. */

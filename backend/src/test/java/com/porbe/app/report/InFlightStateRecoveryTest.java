@@ -108,7 +108,7 @@ class InFlightStateRecoveryTest {
                 BigDecimal.ZERO, BigDecimal.ZERO, null, null,
                 BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
                 0, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
-                true, 0, 0);
+                true, 0, 0, null, List.of());
         return new PortfolioReport(portfolio, data, "MANUAL", "test");
     }
 }
