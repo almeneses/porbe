@@ -112,14 +112,13 @@ public class PortfolioPocketService {
         return response(repository.save(pocket), today(), fxAt(today()));
     }
 
+    /**
+     * Elimina el bolsillo y, con él, su rendimiento: el informe se recalcula sin ese ingreso.
+     * Ejecutar el archivo de prueba de la suite asume esta regla: no hay rendimiento huérfano.
+     */
     @Transactional
     public void delete(Long portfolioId, Long id) {
-        var pocket = find(portfolioId, id);
-        if (earnedYield(pocket).signum() > 0) {
-            throw new IllegalArgumentException(
-                    "El bolsillo ya generó rendimientos; no se puede eliminar para no borrar el historial.");
-        }
-        repository.delete(pocket);
+        repository.delete(find(portfolioId, id));
     }
 
     /** El principal no puede superar el efectivo disponible en esa moneda. */
@@ -181,11 +180,7 @@ public class PortfolioPocketService {
                 dailyYield,
                 baseValue(pocket, dailyYield, fx),
                 pocket.getClosedAt(),
-                earnedYield(pocket).signum() == 0);
-    }
-
-    private BigDecimal earnedYield(PortfolioPocket pocket) {
-        return pocket.isClosed() ? pocket.yieldAt(pocket.closedDate()) : pocket.yieldAt(today());
+                true);
     }
 
     private BigDecimal baseValue(PortfolioPocket pocket, BigDecimal amount, MarketPriceDaily fx) {
