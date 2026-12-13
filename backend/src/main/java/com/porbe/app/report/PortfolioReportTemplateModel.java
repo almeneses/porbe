@@ -44,12 +44,12 @@ public record PortfolioReportTemplateModel(
     }
 
     /**
-     * @param open estado legible del bolsillo
+     * @param detail cadena de renovaciones, p. ej. "2 renovaciones · 3 sep → 7 dic · 8,00 %"
      * @param currencyEffect aporte del tipo de cambio; "—" cuando la moneda coincide con la base
      */
     public record Pocket(
             String name,
-            String open,
+            String detail,
             String currency,
             String invested,
             String value,

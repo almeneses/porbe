@@ -65,20 +65,20 @@ public class PortfolioReportTemplateModelFactory {
     }
 
     private PortfolioReportTemplateModel.Pockets pockets(PortfolioReportPocketYield pocketYield) {
-        if (pocketYield == null || pocketYield.items().isEmpty()) {
+        if (pocketYield == null || pocketYield.groups().isEmpty()) {
             return new PortfolioReportTemplateModel.Pockets(false, "", "neutral", "", "neutral", List.of());
         }
-        var items = pocketYield.items().stream()
-                .map(item -> new PortfolioReportTemplateModel.Pocket(
-                        item.name(),
-                        item.open() ? "Abierto" : "Cerrado",
-                        item.currency(),
-                        formatMoney(item.invested(), "COP"),
-                        formatMoney(item.value(), "COP"),
-                        percent(item.localReturn()),
-                        item.currencyEffect() == null ? "—" : percent(item.currencyEffect()),
-                        percent(item.baseReturn()),
-                        item.baseReturn() != null && item.baseReturn().signum() < 0 ? "negative" : "positive"))
+        var items = pocketYield.groups().stream()
+                .map(group -> new PortfolioReportTemplateModel.Pocket(
+                        group.name(),
+                        pocketDetail(group),
+                        group.currency(),
+                        formatMoney(group.invested(), "COP"),
+                        formatMoney(group.value(), "COP"),
+                        percent(group.localReturn()),
+                        group.currencyEffect() == null ? "—" : percent(group.currencyEffect()),
+                        percent(group.baseReturn()),
+                        group.baseReturn() != null && group.baseReturn().signum() < 0 ? "negative" : "positive"))
                 .toList();
         return new PortfolioReportTemplateModel.Pockets(
                 true,
@@ -87,6 +87,16 @@ public class PortfolioReportTemplateModelFactory {
                 percent(pocketYield.baseReturn()),
                 pocketYield.baseReturn() != null && pocketYield.baseReturn().signum() < 0 ? "negative" : "positive",
                 items);
+    }
+
+    private String pocketDetail(PortfolioReportPocketYield.Group group) {
+        var chain = group.items().stream()
+                .map(item -> item.startDate().format(PERIOD_DATE) + " → " + item.endDate().format(PERIOD_DATE)
+                        + " · " + percent(item.localReturn()))
+                .collect(java.util.stream.Collectors.joining("  |  "));
+        var count = group.items().size();
+        var label = count == 1 ? "1 bolsillo" : count + " renovaciones";
+        return label + " · " + chain;
     }
 
     private List<PortfolioReportTemplateModel.Performance> performance(

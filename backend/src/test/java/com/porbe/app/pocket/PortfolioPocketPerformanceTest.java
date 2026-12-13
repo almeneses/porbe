@@ -53,6 +53,25 @@ class PortfolioPocketPerformanceTest {
     }
 
     @Test
+    void groupsRenewalsOfTheSameCurrencyAsOneAsset() {
+        var first = pocket("USD", "1000", "8", LocalDate.of(2026, 9, 3), 95);
+        var second = pocket("USD", "890", "10", LocalDate.of(2026, 12, 10), 31);
+        var rows = PortfolioPocketPerformance.rows(
+                List.of(first, second), LocalDate.of(2026, 12, 31), date -> fx("4000"), "COP");
+        var group = PortfolioPocketPerformance.groups(rows).getFirst();
+
+        assertThat(group.name()).isEqualTo("Dólares");
+        assertThat(group.currency()).isEqualTo("USD");
+        assertThat(group.rows()).hasSize(2);
+        assertThat(group.invested()).isEqualByComparingTo(rows.stream()
+                .map(PortfolioPocketPerformance.Row::invested).reduce(BigDecimal.ZERO, BigDecimal::add));
+        assertThat(group.result()).isEqualByComparingTo(rows.stream()
+                .map(PortfolioPocketPerformance.Row::result).reduce(BigDecimal.ZERO, BigDecimal::add));
+        assertThat(group.localReturn()).isNotNull();
+        assertThat(group.baseReturn()).isNotNull();
+    }
+
+    @Test
     void aCopPocketHasNoCurrencyEffect() {
         var pocket = pocket("COP", "1000000", "10", MATURITY);
         var rows = PortfolioPocketPerformance.rows(List.of(pocket), MATURITY, date -> null, "COP");
@@ -71,9 +90,12 @@ class PortfolioPocketPerformanceTest {
     }
 
     private PortfolioPocket pocket(String currency, String principal, String rate, LocalDate maturity) {
+        return pocket(currency, principal, rate, START, (int) java.time.temporal.ChronoUnit.DAYS.between(START, maturity));
+    }
+
+    private PortfolioPocket pocket(String currency, String principal, String rate, LocalDate start, int termDays) {
         return new PortfolioPocket(null, "Dolares", PocketType.BOLSILLO, currency,
-                new BigDecimal(principal), new BigDecimal(rate), START,
-                (int) java.time.temporal.ChronoUnit.DAYS.between(START, maturity));
+                new BigDecimal(principal), new BigDecimal(rate), start, termDays);
     }
 
     private MarketPriceDaily fx(String close) {

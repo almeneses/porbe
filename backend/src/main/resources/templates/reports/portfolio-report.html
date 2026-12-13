@@ -134,8 +134,8 @@
 
         <section class="pockets-card" aria-label="Rentabilidad de los bolsillos" th:unless="${assetWithPockets.isEmpty()}" th:if="${report.pockets.available}">
             <header>
-                <h3>Bolsillos y CDT: rentabilidad real</h3>
-                <p>Cada bolsillo cuenta como un activo más. Su rentabilidad real combina lo que rinde en su moneda con el cambio del dólar a pesos.</p>
+                <h3>Ahorros y CDT: rentabilidad real</h3>
+                <p>Agrupamos los bolsillos por moneda. Cada grupo cuenta como un activo más y su rentabilidad real combina la tasa con el cambio del dólar a pesos.</p>
             </header>
             <div class="pocket-kpis">
                 <div><span>Ganancia en pesos</span><strong th:classappend="${report.pockets.resultTone}" th:text="${report.pockets.result}">$ 0</strong></div>
@@ -144,7 +144,7 @@
             <table class="pocket-table">
                 <thead>
                 <tr>
-                    <th>Bolsillo</th>
+                    <th>Activo</th>
                     <th>Aportado</th>
                     <th>Hoy</th>
                     <th>Rinde en su moneda</th>
@@ -154,7 +154,7 @@
                 </thead>
                 <tbody>
                 <tr th:each="item : ${report.pockets.items}">
-                    <td><strong th:text="${item.name}">Dolares</strong> <small th:text="'· ' + ${item.open} + ' · ' + ${item.currency}"></small></td>
+                    <td><strong th:text="${item.name}">Dólares</strong><small th:text="${item.detail}"></small></td>
                     <td th:text="${item.invested}">$ 0</td>
                     <td th:text="${item.value}">$ 0</td>
                     <td th:text="${item.localReturn}">0,00%</td>
