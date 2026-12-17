@@ -26,7 +26,15 @@ public record PortfolioReportTemplateModel(
         Note note,
         String valuationMessage,
         String valuationTone,
-        Pockets pockets) {
+        Pockets pockets,
+        String priceContribution,
+        String priceContributionTone,
+        String periodDividends,
+        String periodDividendsTone,
+        String portfolioValue,
+        String totalPerformanceTone,
+        String accumulatedGainTone,
+        String accumulatedDividendsTone) {
 
     /**
      * Rentabilidad de los bolsillos vista como un activo más: tasa en su moneda y efecto del
@@ -40,7 +48,17 @@ public record PortfolioReportTemplateModel(
             String resultTone,
             String baseReturn,
             String baseReturnTone,
-            List<Pocket> items) {
+            List<Pocket> items,
+            String chartLabel,
+            String chartPoints,
+            String chartArea,
+            double chartStartY,
+            double chartEndY,
+            String chartStartLabel,
+            String chartEndLabel,
+            String chartStartDateLabel,
+            String chartEndDateLabel,
+            boolean includesCurrencyEffect) {
     }
 
     /**
@@ -103,6 +121,7 @@ public record PortfolioReportTemplateModel(
             String key,
             String name,
             String percentage,
+            String width,
             String color,
             String donutDash,
             String donutOffset,

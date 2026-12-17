@@ -133,6 +133,9 @@ class PortfolioReportWeeklyReturnTest {
         price("2026-01-09", "100000");
 
         assertPerformance(report("2026-01-05", "2026-01-09"), "50000", "0.05");
+        var report = report("2026-01-05", "2026-01-09");
+        assertThat(report.periodDividends()).isEqualByComparingTo("50000");
+        assertThat(report.priceContribution()).isEqualByComparingTo("0");
     }
 
     @Test

@@ -84,7 +84,21 @@ class PortfolioReportPreviewGenerator {
                         allocation("Infraestructura", "Infraestructura", "0.17")),
                 true,
                 0,
-                0, null, List.of());
+                0, pocketYield(),
+                List.of(allocation("POCKET-USD", "Dólares", "0.15")),
+                new BigDecimal("420000"), new BigDecimal("1062600"));
+    }
+
+    private PortfolioReportPocketYield pocketYield() {
+        return new PortfolioReportPocketYield(
+                new BigDecimal("344821"), new BigDecimal("0.0587"),
+                List.of(new PortfolioReportPocketYield.Group(
+                        "Dólares", "USD", new BigDecimal("5877912"), new BigDecimal("6222733"),
+                        new BigDecimal("344821"), new BigDecimal("59300"),
+                        new BigDecimal("0.0101"), new BigDecimal("0.0587"), new BigDecimal("0.0485"),
+                        List.of(new PortfolioReportPocketYield.Item(
+                                        LocalDate.of(2026, 1, 10), LocalDate.of(2026, 8, 28),
+                                        new BigDecimal("0.0101"), true)))));
     }
 
     private PortfolioReportAssetValue assetValue(String ticker, String name, String amount) {

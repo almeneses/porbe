@@ -38,6 +38,10 @@ public class PortfolioReportTemplateModelFactory {
             PortfolioReportData data,
             PortfolioReportTemplateModel.Note note) {
         var periodTone = tone(data.periodGain());
+        var periodDividends = data.periodDividends() == null ? BigDecimal.ZERO : data.periodDividends();
+        var priceContribution = data.priceContribution() == null
+                ? data.periodGain().subtract(periodDividends)
+                : data.priceContribution();
         return new PortfolioReportTemplateModel(
                 data.portfolioName().toUpperCase(SPANISH),
                 capitalize(data.from().format(PERIOD_DATE)) + " - " + capitalize(data.to().format(PERIOD_DATE)),
@@ -49,7 +53,7 @@ public class PortfolioReportTemplateModelFactory {
                 impactAsset(data.bestPeriodImpact(), true),
                 impactAsset(data.worstPeriodImpact(), false),
                 compactMoney(data.accumulatedDividends()),
-                compactMoney(data.accumulatedGain()),
+                signedCompactMoney(data.accumulatedGain()),
                 percent(data.timeWeightedReturn()),
                 compactMoney(data.netContributions()),
                 chart(data.chart()),
@@ -61,12 +65,22 @@ public class PortfolioReportTemplateModelFactory {
                 note,
                 valuationMessage(data),
                 data.valuationComplete() ? "neutral" : "negative",
-                pockets(data.pocketYield()));
+                pockets(data),
+                signedCompactMoney(priceContribution),
+                tone(priceContribution),
+                signedCompactMoney(periodDividends),
+                tone(periodDividends),
+                compactMoney(data.portfolioValue()),
+                data.timeWeightedReturn() == null ? "neutral" : tone(data.timeWeightedReturn()),
+                tone(data.accumulatedGain()),
+                tone(data.accumulatedDividends()));
     }
 
-    private PortfolioReportTemplateModel.Pockets pockets(PortfolioReportPocketYield pocketYield) {
+    private PortfolioReportTemplateModel.Pockets pockets(PortfolioReportData data) {
+        var pocketYield = data.pocketYield();
         if (pocketYield == null || pocketYield.groups().isEmpty()) {
-            return new PortfolioReportTemplateModel.Pockets(false, "", "neutral", "", "neutral", List.of());
+            return new PortfolioReportTemplateModel.Pockets(
+                    false, "", "neutral", "", "neutral", List.of(), "", "", "", 0, 0, "", "", "", "", false);
         }
         var items = pocketYield.groups().stream()
                 .map(group -> new PortfolioReportTemplateModel.Pocket(
@@ -80,13 +94,37 @@ public class PortfolioReportTemplateModelFactory {
                         percent(group.baseReturn()),
                         group.baseReturn() != null && group.baseReturn().signum() < 0 ? "negative" : "positive"))
                 .toList();
+        var totalInvested = pocketYield.groups().stream().map(PortfolioReportPocketYield.Group::invested)
+                .filter(java.util.Objects::nonNull).reduce(BigDecimal.ZERO, BigDecimal::add);
+        var totalValue = pocketYield.groups().stream().map(PortfolioReportPocketYield.Group::value)
+                .filter(java.util.Objects::nonNull).reduce(BigDecimal.ZERO, BigDecimal::add);
+        var maximum = totalInvested.max(totalValue).max(BigDecimal.ONE);
+        var startY = 215 - totalInvested.divide(maximum, RATE_SCALE, RoundingMode.HALF_UP).doubleValue() * 137;
+        var endY = 215 - totalValue.divide(maximum, RATE_SCALE, RoundingMode.HALF_UP).doubleValue() * 137;
+        var points = svgPoint(25, startY) + " " + svgPoint(915, endY);
+        var month = DateTimeFormatter.ofPattern("MMMM", SPANISH);
+        var startDate = pocketYield.groups().stream()
+                .flatMap(group -> group.items().stream())
+                .map(PortfolioReportPocketYield.Item::startDate)
+                .min(java.time.LocalDate::compareTo)
+                .orElse(data.from());
         return new PortfolioReportTemplateModel.Pockets(
                 true,
                 signedMoney(pocketYield.result(), "COP"),
                 pocketYield.result() != null && pocketYield.result().signum() < 0 ? "negative" : "positive",
                 percent(pocketYield.baseReturn()),
                 pocketYield.baseReturn() != null && pocketYield.baseReturn().signum() < 0 ? "negative" : "positive",
-                items);
+                items,
+                pocketYield.groups().size() == 1 ? pocketYield.groups().getFirst().name() : "Tu ahorro",
+                points,
+                svgPoint(25, 215) + " " + points + " " + svgPoint(915, 215),
+                startY,
+                endY,
+                compactMoney(totalInvested) + " pusiste",
+                compactMoney(totalValue) + " hoy",
+                startDate.format(month),
+                data.valuationDate().format(month),
+                pocketYield.groups().stream().anyMatch(group -> group.currencyEffect() != null));
     }
 
     private String pocketDetail(PortfolioReportPocketYield.Group group) {
@@ -160,6 +198,7 @@ public class PortfolioReportTemplateModelFactory {
                     allocation.key(),
                     allocation.name(),
                     new DecimalFormat("0.#", DecimalFormatSymbols.getInstance(SPANISH)).format(percentage) + "%",
+                    String.format(Locale.ROOT, "%.4f%%", rate * 100),
                     CHART_COLORS[index % CHART_COLORS.length],
                     String.format(Locale.ROOT, "%.4f %.4f", rate * 100, (1 - rate) * 100),
                     String.format(Locale.ROOT, "%.4f", -offset * 100),
