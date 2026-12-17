@@ -72,6 +72,23 @@ class PortfolioPocketPerformanceTest {
     }
 
     @Test
+    void aClosedPocketRenewedIntoANewOneCountsTheChainOnce() {
+        var first = pocket("USD", "1000", "8", LocalDate.of(2026, 9, 3), 95);
+        first.close(OffsetDateTime.of(2026, 12, 7, 12, 0, 0, 0, ZoneOffset.UTC));
+        var second = pocket("USD", "890", "10", LocalDate.of(2026, 12, 10), 31);
+        var rows = PortfolioPocketPerformance.rows(
+                List.of(first, second), LocalDate.of(2026, 12, 31), date -> fx("4000"), "COP");
+
+        var group = PortfolioPocketPerformance.groups(rows).getFirst();
+
+        // La cadena vale hoy solo el tramo abierto, contra lo invertido al inicio de la cadena.
+        assertThat(group.invested()).isEqualByComparingTo(rows.getFirst().invested());
+        assertThat(group.value()).isEqualByComparingTo(rows.getLast().value());
+        assertThat(group.result()).isEqualByComparingTo(
+                rows.getLast().value().subtract(rows.getFirst().invested()));
+    }
+
+    @Test
     void aCopPocketHasNoCurrencyEffect() {
         var pocket = pocket("COP", "1000000", "10", MATURITY);
         var rows = PortfolioPocketPerformance.rows(List.of(pocket), MATURITY, date -> null, "COP");

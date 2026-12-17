@@ -134,12 +134,29 @@ public final class PortfolioPocketPerformance {
         var groups = new java.util.ArrayList<Group>();
         for (var entry : byCurrency.entrySet()) {
             var items = entry.getValue();
-            var invested = items.stream().map(Row::invested).reduce(BigDecimal.ZERO, BigDecimal::add);
-            var value = items.stream().map(Row::value).reduce(BigDecimal.ZERO, BigDecimal::add);
-            var nominal = items.stream().map(Row::nominal).reduce(BigDecimal.ZERO, BigDecimal::add);
-            var principal = items.stream().map(Row::principal).reduce(BigDecimal.ZERO, BigDecimal::add);
+            // Una renovación cierra un bolsillo y abre el siguiente con su saldo: contar ambas
+            // filas sumaría el mismo principal dos veces. Por cadena viva manda el último tramo
+            // abierto y el invertido inicial de la cadena.
+            var chains = renewalChains(items);
+            var liveChains = chains.stream()
+                    .filter(chain -> chain.getLast().open())
+                    .toList();
+            boolean useLiveChains = !liveChains.isEmpty();
+            var invested = useLiveChains
+                    ? liveChains.stream().map(chain -> chain.getFirst().invested()).reduce(BigDecimal.ZERO, BigDecimal::add)
+                    : items.stream().map(Row::invested).reduce(BigDecimal.ZERO, BigDecimal::add);
+            var value = useLiveChains
+                    ? liveChains.stream().map(chain -> chain.getLast().value()).reduce(BigDecimal.ZERO, BigDecimal::add)
+                    : items.stream().map(Row::value).reduce(BigDecimal.ZERO, BigDecimal::add);
+            var scoped = useLiveChains
+                    ? liveChains.stream().flatMap(List::stream).toList()
+                    : items;
+            var nominal = scoped.stream().map(Row::nominal).reduce(BigDecimal.ZERO, BigDecimal::add);
+            var principal = useLiveChains
+                    ? liveChains.stream().map(chain -> chain.getFirst().principal()).reduce(BigDecimal.ZERO, BigDecimal::add)
+                    : items.stream().map(Row::principal).reduce(BigDecimal.ZERO, BigDecimal::add);
             var result = value.subtract(invested);
-            var income = items.stream().map(Row::income).reduce(BigDecimal.ZERO, BigDecimal::add);
+            var income = scoped.stream().map(Row::income).reduce(BigDecimal.ZERO, BigDecimal::add);
             var local = rate(nominal, principal);
             var base = rate(result, invested);
             groups.add(new Group(
@@ -156,6 +173,30 @@ public final class PortfolioPocketPerformance {
                     List.copyOf(items)));
         }
         return List.copyOf(groups);
+    }
+
+    /** Cadenas de renovación en orden de apertura: un tramo sigue al anterior cerrado, mismo nombre y moneda. */
+    private static List<List<Row>> renewalChains(List<Row> items) {
+        var sorted = items.stream().sorted(java.util.Comparator.comparing(Row::startDate)).toList();
+        var chains = new java.util.ArrayList<List<Row>>();
+        for (var row : sorted) {
+            var lastChain = chains.isEmpty() ? null : chains.getLast();
+            if (lastChain != null && isRenewal(lastChain.getLast(), row)) {
+                lastChain.add(row);
+            } else {
+                var chain = new java.util.ArrayList<Row>();
+                chain.add(row);
+                chains.add(chain);
+            }
+        }
+        return chains;
+    }
+
+    private static boolean isRenewal(Row previous, Row next) {
+        return !previous.open()
+                && previous.name().equalsIgnoreCase(next.name())
+                && !next.startDate().isBefore(previous.startDate())
+                && !next.startDate().isAfter(previous.endDate().plusDays(7));
     }
 
     /** Rendimiento ponderado por capital: resultados sumados sobre capital sumado. */
