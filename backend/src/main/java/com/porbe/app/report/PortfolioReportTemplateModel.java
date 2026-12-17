@@ -102,6 +102,7 @@ public class PortfolioReportTemplateModel {
                     allocation.key(),
                     allocation.name(),
                     decimal("0.#", percentage) + "%",
+                    String.format(Locale.ROOT, "%.4f%%", rate * 100),
                     CHART_COLORS[index % CHART_COLORS.length],
                     String.format(Locale.ROOT, "%.4f %.4f", rate * 100, (1 - rate) * 100),
                     String.format(Locale.ROOT, "%.4f", -offset * 100),
@@ -172,6 +173,45 @@ public class PortfolioReportTemplateModel {
         return (count == 1 ? "1 bolsillo" : count + " tramos") + " · " + chain;
     }
 
+    /**
+     * Pendiente invertido → valor actual del ahorro agregado. El efecto cambiario se detecta
+     * comparando la moneda de cada grupo con la moneda base del portafolio (en grupos de la
+     * moneda base el {@code currencyEffect} agregado puede venir no nulo en cero).
+     */
+    public PocketChart pocketChart(PortfolioReportData data) {
+        var pocketYield = data.pocketYield();
+        if (pocketYield == null || pocketYield.groups().isEmpty()) {
+            return new PocketChart("", "", "", 0, 0, "", "", "", "", false);
+        }
+        var groups = pocketYield.groups();
+        var totalInvested = groups.stream().map(PortfolioPocketPerformance.Group::invested)
+                .filter(java.util.Objects::nonNull).reduce(BigDecimal.ZERO, BigDecimal::add);
+        var totalValue = groups.stream().map(PortfolioPocketPerformance.Group::value)
+                .filter(java.util.Objects::nonNull).reduce(BigDecimal.ZERO, BigDecimal::add);
+        var maximum = totalInvested.max(totalValue).max(BigDecimal.ONE);
+        var startY = 215 - totalInvested.divide(maximum, 8, RoundingMode.HALF_UP).doubleValue() * 137;
+        var endY = 215 - totalValue.divide(maximum, 8, RoundingMode.HALF_UP).doubleValue() * 137;
+        var points = svgPoint(25, startY) + " " + svgPoint(915, endY);
+        var month = DateTimeFormatter.ofPattern("MMMM", SPANISH);
+        var startDate = groups.stream()
+                .flatMap(group -> group.rows().stream())
+                .map(PortfolioPocketPerformance.Row::startDate)
+                .min(LocalDate::compareTo)
+                .orElse(data.from());
+        return new PocketChart(
+                groups.size() == 1 ? groups.getFirst().name() : "Tu ahorro",
+                points,
+                svgPoint(25, 215) + " " + points + " " + svgPoint(915, 215),
+                startY,
+                endY,
+                compactMoney(totalInvested) + " pusiste",
+                compactMoney(totalValue) + " hoy",
+                startDate.format(month),
+                data.valuationDate().format(month),
+                groups.stream().anyMatch(group -> group.currency() != null
+                        && !group.currency().equalsIgnoreCase(data.baseCurrency())));
+    }
+
     public String movementTitle(Movement movement) {
         return capitalize(movement.type()) + (movement.ticker() == null ? "" : " · " + movement.ticker());
     }
@@ -223,6 +263,12 @@ public class PortfolioReportTemplateModel {
         var suffix = divisor.equals(ONE_MILLION) ? " M" : divisor.compareTo(BigDecimal.ONE) > 0 ? " mil" : "";
         var amount = safeValue.divide(divisor, 1, RoundingMode.HALF_UP);
         return "$ " + decimal("#,##0.#", amount) + suffix;
+    }
+
+    /** Monto compacto con signo explícito (+/−), para las cifras chicas del resumen. */
+    public String signedCompact(BigDecimal value) {
+        var safeValue = value == null ? BigDecimal.ZERO : value;
+        return signed(compactMoney(safeValue.abs()), safeValue);
     }
 
     public String percent(BigDecimal value) {
@@ -299,8 +345,14 @@ public class PortfolioReportTemplateModel {
     }
 
     /** Fila legible que explica cuánto representa una acción, sector o grupo de bolsillos. */
-    public record Breakdown(String key, String name, String percentage, String color, String donutDash,
+    public record Breakdown(String key, String name, String percentage, String width, String color, String donutDash,
             String donutOffset, double donutLabelX, double donutLabelY) {
+    }
+
+    /** Gráfica de dos puntos del ahorro: lo invertido frente al valor actual, ya escalada. */
+    public record PocketChart(String label, String points, String area, double startY, double endY,
+            String startLabel, String endLabel, String startDateLabel, String endDateLabel,
+            boolean includesCurrencyEffect) {
     }
 
     /** Barra proporcional para comparar montos acumulados entre acciones. */

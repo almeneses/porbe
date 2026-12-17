@@ -106,6 +106,9 @@ public class PortfolioReportCalculator {
                 .subtract(hasPriorBaseline ? baseline.netContributions() : BigDecimal.ZERO);
         var baselineValue = hasPriorBaseline ? baseline.portfolioValue() : BigDecimal.ZERO;
         var periodGain = nominalGain(baselineValue, end.portfolioValue(), externalCashFlow);
+        var periodDividends = end.dividends()
+                .subtract(hasPriorBaseline ? baseline.dividends() : BigDecimal.ZERO);
+        var priceContribution = periodGain.subtract(periodDividends);
         var periodReturn = compoundReturns(history.weeks().stream()
                 .filter(week -> !week.weekEnding().isBefore(from))
                 .map(PortfolioWeeklySnapshot::periodReturn).toList());
@@ -180,7 +183,9 @@ public class PortfolioReportCalculator {
                         roundMoney(sum(pocketGroups.stream().map(PortfolioPocketPerformance.Group::result))),
                         PortfolioPocketPerformance.weightedReturn(pocketRows),
                         pocketGroups),
-                pocketAllocations(pocketGroups, stockTotal));
+                pocketAllocations(pocketGroups, stockTotal),
+                roundMoney(periodDividends),
+                roundMoney(priceContribution));
     }
 
     /**

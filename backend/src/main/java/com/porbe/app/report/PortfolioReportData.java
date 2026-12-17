@@ -34,7 +34,45 @@ public record PortfolioReportData(
         int provisionalPrices,
         int unpricedPositions,
         PocketYield pocketYield,
-        List<Allocation> pocketAllocations) {
+        List<Allocation> pocketAllocations,
+        BigDecimal periodDividends,
+        BigDecimal priceContribution) {
+
+    /** Compatibilidad para datos de prueba anteriores: sin desglose, todo el resultado es por precio/valorización. */
+    public PortfolioReportData(
+            String portfolioName,
+            LocalDate from,
+            LocalDate to,
+            LocalDate baselineDate,
+            LocalDate valuationDate,
+            String baseCurrency,
+            BigDecimal periodGain,
+            BigDecimal periodReturn,
+            AssetHighlight bestPeriodImpact,
+            AssetHighlight worstPeriodImpact,
+            BigDecimal accumulatedDividends,
+            BigDecimal accumulatedGain,
+            BigDecimal timeWeightedReturn,
+            BigDecimal netContributions,
+            BigDecimal cashBalance,
+            BigDecimal portfolioValue,
+            int movementCount,
+            List<Movement> movements,
+            List<ChartPoint> chart,
+            List<AssetValue> gainsByAsset,
+            List<AssetValue> dividendsByAsset,
+            List<Allocation> assetAllocation,
+            boolean valuationComplete,
+            int provisionalPrices,
+            int unpricedPositions,
+            PocketYield pocketYield,
+            List<Allocation> pocketAllocations) {
+        this(portfolioName, from, to, baselineDate, valuationDate, baseCurrency, periodGain, periodReturn,
+                bestPeriodImpact, worstPeriodImpact, accumulatedDividends, accumulatedGain, timeWeightedReturn,
+                netContributions, cashBalance, portfolioValue, movementCount, movements, chart, gainsByAsset,
+                dividendsByAsset, assetAllocation, valuationComplete, provisionalPrices, unpricedPositions,
+                pocketYield, pocketAllocations, BigDecimal.ZERO, periodGain);
+    }
 
     /** Acción que más sumó o restó al resultado del periodo, con el monto de su aporte. */
     public record AssetHighlight(String ticker, String name, BigDecimal amount, byte[] icon) {

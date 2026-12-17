@@ -1,5 +1,6 @@
 package com.porbe.app.report;
 
+import com.porbe.app.pocket.PortfolioPocketPerformance;
 import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -77,7 +78,25 @@ class PortfolioReportPreviewGenerator {
                         allocation("ISA.CL", "ISA", "0.17")),
                 true,
                 0,
-                0, null, List.of());
+                0, pocketYield(),
+                List.of(allocation("POCKET-USD", "Dólares", "0.15")),
+                new BigDecimal("420000"), new BigDecimal("1062600"));
+    }
+
+    private PortfolioReportData.PocketYield pocketYield() {
+        var row = new PortfolioPocketPerformance.Row(
+                "Dólares", "USD", LocalDate.of(2026, 1, 10), LocalDate.of(2026, 8, 28),
+                new BigDecimal("5877912"), new BigDecimal("5877912"), new BigDecimal("6222733"),
+                new BigDecimal("59300"), new BigDecimal("344821"),
+                new BigDecimal("0.0101"), new BigDecimal("0.0587"), new BigDecimal("0.0485"),
+                new BigDecimal("59300"), true);
+        return new PortfolioReportData.PocketYield(
+                new BigDecimal("344821"), new BigDecimal("0.0587"),
+                List.of(new PortfolioPocketPerformance.Group(
+                        "USD", "Dólares", new BigDecimal("5877912"), new BigDecimal("6222733"),
+                        new BigDecimal("59300"), new BigDecimal("344821"), new BigDecimal("59300"),
+                        new BigDecimal("0.0101"), new BigDecimal("0.0587"), new BigDecimal("0.0485"),
+                        List.of(row))));
     }
 
     private PortfolioReportData.AssetValue assetValue(String ticker, String name, String amount) {

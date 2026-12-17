@@ -55,16 +55,18 @@ class PortfolioReportHtmlRendererTest {
         assertThat(html)
                 .contains("<article class=\"report\" id=\"portfolio-report\">")
                 .contains("PORTAFOLIO DE PRUEBA")
-                .contains("Cómo ha cambiado tu portafolio")
-                .contains("La que más ayudó")
-                .contains("Ganancias por activo")
-                .contains("Dividendos y rendimientos")
-                .contains("Rendimiento total")
-                .contains("¿Dónde está invertido tu dinero?")
+                .contains("Cómo va tu portafolio")
+                .contains("La Mejor")
+                .contains("La Peor")
+                .doesNotContain("Ganancias por activo", "<h3>Dividendos y rendimientos</h3>")
+                .contains("Desde el inicio:")
+                .contains("Dividendos acumulados")
+                .contains("Composición del Portafolio")
                 .contains("aria-label=\"Composición por activo\"")
-                .contains("class=\"donut-percentage\"")
+                .contains("unified-bar")
+                .contains("unified-seg")
                 .contains("class=\"chart-end-label portfolio\"")
-                .contains("<strong>Ecopetrol</strong>")
+                .contains("Ecopetrol")
                 .contains(".report-header")
                 .contains("<svg")
                 .doesNotContain("Por tipo de empresa")
@@ -98,7 +100,7 @@ class PortfolioReportHtmlRendererTest {
                         "https://www.banrep.gov.co/es/estadisticas/indicadores-economicos"))));
 
         assertThat(html)
-                .contains("COMENTARIO DEL PERIODO")
+                .contains("EN RESUMEN")
                 .contains("Lo más importante de este periodo")
                 .contains("Tu portafolio creció y recibió dividendos.")
                 .contains("Mantener una mezcla de empresas ayuda a repartir el riesgo.")
@@ -136,14 +138,36 @@ class PortfolioReportHtmlRendererTest {
         var html = renderer.render(data);
 
         assertThat(html)
-                .contains("Ahorros y CDT: rentabilidad real")
-                .contains("+$ 390.000", "8,12%")
-                .contains("2 tramos · 3 sept 2025 → 7 dic 2025 · 8,00%  |  7 dic 2025 → 7 jun 2026 · 7,25%")
-                .contains("1 bolsillo · 10 ene 2026 → 10 jul 2026 · -1,00%")
-                .contains("<td>$ 4.400.000</td>", "<td>5,87%</td>", "<td>—</td>")
+                .contains("¿Dónde está tu dinero?")
+                .contains("Bolsillos y CDT")
+                .contains("+$ 390.000 (8,12%)")
+                .contains("Incluye el efecto de cambio del dólar")
                 .containsSubsequence(">48%<", ">32%<", ">15%<", ">5%<")
-                .containsSubsequence("<strong>Alfa</strong>", "<strong>Beta</strong>",
-                        "<strong>Dólares</strong>", "<strong>Ahorros en pesos</strong>");
+                .containsSubsequence("Alfa", "Beta", "Dólares", "Ahorros en pesos");
+    }
+
+    /** Un ahorro solo en la moneda base no debe anunciar efecto cambiario, aunque el grupo traiga cero. */
+    @Test
+    void omitsCurrencyEffectPhraseForBaseCurrencyPockets() {
+        var cop = new PortfolioPocketPerformance.Group("COP", "Ahorros en pesos", new BigDecimal("1000000"),
+                new BigDecimal("1010000"), new BigDecimal("10000"), new BigDecimal("10000"),
+                new BigDecimal("10000"), new BigDecimal("0.01"), new BigDecimal("0.01"), BigDecimal.ZERO,
+                List.of(pocketRow(LocalDate.of(2026, 1, 10), LocalDate.of(2026, 7, 10), "0.01")));
+        var data = new PortfolioReportData(
+                "Portafolio de prueba", LocalDate.of(2026, 1, 5), LocalDate.of(2026, 1, 16),
+                LocalDate.of(2026, 1, 2), LocalDate.of(2026, 1, 16), "COP",
+                new BigDecimal("200"), new BigDecimal("0.10"), null, null,
+                new BigDecimal("20"), new BigDecimal("220"), new BigDecimal("0.09"),
+                new BigDecimal("2000"), new BigDecimal("1000"), new BigDecimal("2200"),
+                0, List.of(), List.of(), List.of(), List.of(),
+                List.of(allocation("A.CL", "Alfa", "0.6"), allocation("B.CL", "Beta", "0.4")),
+                true, 0, 0,
+                new PortfolioReportData.PocketYield(new BigDecimal("10000"), new BigDecimal("0.01"), List.of(cop)),
+                List.of(allocation("POCKET-COP", "Ahorros en pesos", "0.05")));
+
+        assertThat(renderer.render(data))
+                .contains("+$ 10.000 (1,00%)")
+                .doesNotContain("Incluye el efecto de cambio del dólar");
     }
 
     private PortfolioPocketPerformance.Row pocketRow(LocalDate start, LocalDate end, String localReturn) {
