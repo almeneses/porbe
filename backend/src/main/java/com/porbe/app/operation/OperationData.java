@@ -15,9 +15,4 @@ public record OperationData(
         BigDecimal totalAmount,
         String notes,
         String currency) {
-
-    public OperationData(LocalDate date, OperationType type, String ticker, String name,
-            BigDecimal quantity, BigDecimal unitPrice, BigDecimal commission, BigDecimal totalAmount, String notes) {
-        this(date, type, ticker, name, quantity, unitPrice, commission, totalAmount, notes, "COP");
-    }
 }

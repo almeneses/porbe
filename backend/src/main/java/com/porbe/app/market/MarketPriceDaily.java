@@ -13,9 +13,9 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 
+/** Cotización OHLCV diaria persistida para un instrumento. */
 @Entity
 @Table(name = "market_price_daily")
-/** Cotización OHLCV diaria persistida para un instrumento. */
 public class MarketPriceDaily {
 
     @Id
@@ -61,10 +61,6 @@ public class MarketPriceDaily {
     public MarketPriceDaily(MarketInstrument instrument, DailyMarketBar bar, String source, OffsetDateTime fetchedAt) {
         this.instrument = instrument;
         this.priceDate = bar.date();
-        update(bar, source, fetchedAt);
-    }
-
-    public void update(DailyMarketBar bar, String source, OffsetDateTime fetchedAt) {
         this.open = bar.open();
         this.high = bar.high();
         this.low = bar.low();
@@ -76,32 +72,17 @@ public class MarketPriceDaily {
         this.fetchedAt = fetchedAt;
     }
 
+    /** Vela OHLCV guardada, con la misma forma que la recibida del proveedor. */
+    public DailyMarketBar toBar() {
+        return new DailyMarketBar(priceDate, open, high, low, close, adjustedClose, volume, finalClose);
+    }
+
     public LocalDate getPriceDate() {
         return priceDate;
     }
 
-    public BigDecimal getOpen() {
-        return open;
-    }
-
-    public BigDecimal getHigh() {
-        return high;
-    }
-
-    public BigDecimal getLow() {
-        return low;
-    }
-
     public BigDecimal getClose() {
         return close;
-    }
-
-    public BigDecimal getAdjustedClose() {
-        return adjustedClose;
-    }
-
-    public Long getVolume() {
-        return volume;
     }
 
     public boolean isFinalClose() {
@@ -111,5 +92,4 @@ public class MarketPriceDaily {
     public String getSource() {
         return source;
     }
-
 }

@@ -2,8 +2,10 @@
 
 const crypto = require('node:crypto')
 const express = require('express')
+const { httpError } = require('./errors')
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024
+const requestError = (code, message) => httpError(422, code, message)
 
 /** Crea la API interna; el gateway se inyecta para probar HTTP sin abrir WhatsApp ni Chromium. */
 function createApp({ gateway, internalToken }) {
@@ -24,21 +26,14 @@ function createApp({ gateway, internalToken }) {
     response.json(gateway.currentStatus())
   })
 
-  app.delete('/api/session', async (_request, response, next) => {
-    try {
-      response.json(await gateway.resetSession())
-    } catch (error) {
-      next(error)
-    }
+  // Express 5 entrega al manejador de errores las promesas rechazadas de estas rutas.
+  app.delete('/api/session', async (_request, response) => {
+    response.json(await gateway.resetSession())
   })
 
-  app.post('/api/messages/report', async (request, response, next) => {
-    try {
-      validateReportRequest(request.body)
-      response.status(201).json(await gateway.sendReport(request.body))
-    } catch (error) {
-      next(error)
-    }
+  app.post('/api/messages/report', async (request, response) => {
+    validateReportRequest(request.body)
+    response.status(201).json(await gateway.sendReport(request.body))
   })
 
   app.use((error, _request, response, _next) => {
@@ -85,13 +80,6 @@ function validateReportRequest(body) {
   if (!body.mediaBase64.startsWith('iVBORw0KGgo')) {
     throw requestError('INVALID_IMAGE', 'Solo se aceptan imágenes PNG.')
   }
-}
-
-function requestError(code, message) {
-  const error = new Error(message)
-  error.status = 422
-  error.code = code
-  return error
 }
 
 module.exports = { createApp }

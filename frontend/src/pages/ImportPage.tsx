@@ -9,11 +9,12 @@ import {
   UploadCloud,
   X,
 } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { Fragment, useRef, useState } from 'react'
 import type { ChangeEvent, DragEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { ApiRequestError } from '../auth/api'
+import { PageHeading } from '../components/ui'
+import { useAction } from '../hooks'
 import { portfolioApi } from '../portfolio/api'
 import type { PortfolioImportResult } from '../portfolio/api'
 import { usePortfolio } from '../portfolio/PortfolioProvider'
@@ -27,15 +28,14 @@ export function ImportPage() {
   const fileInput = useRef<HTMLInputElement>(null)
   const [file, setFile] = useState<File | null>(null)
   const [dragActive, setDragActive] = useState(false)
-  const [importing, setImporting] = useState(false)
   const [selectionError, setSelectionError] = useState<string | null>(null)
-  const [requestError, setRequestError] = useState<string | null>(null)
   const [result, setResult] = useState<PortfolioImportResult | null>(null)
+  const upload = useAction()
 
   // Valida en el navegador los límites básicos antes de enviar el archivo.
   function selectFile(candidate?: File) {
     setResult(null)
-    setRequestError(null)
+    upload.clear()
     if (!candidate) {
       setFile(null)
       return
@@ -68,50 +68,31 @@ export function ImportPage() {
     setFile(null)
     setResult(null)
     setSelectionError(null)
-    setRequestError(null)
+    upload.clear()
     if (fileInput.current) fileInput.current.value = ''
   }
 
   // Mantiene separados los errores de transporte del reporte fila a fila.
-  async function handleImport() {
+  function handleImport() {
     if (!file) return
-    setImporting(true)
-    setRequestError(null)
     setResult(null)
-    try {
-      setResult(await portfolioApi.importFile(activePortfolio.id, file))
-    } catch (error) {
-      setRequestError(error instanceof ApiRequestError ? error.message : t('import.errors.generic'))
-    } finally {
-      setImporting(false)
-    }
+    void upload.run(async () => setResult(await portfolioApi.importFile(activePortfolio.id, file)), t('import.errors.generic'))
   }
 
   return (
     <div className="import-page page-enter">
-      <header className="page-heading import-heading">
-        <div>
-          <span className="eyebrow">{t('import.eyebrow')}</span>
-          <h1>{t('import.title')}</h1>
-          <p>{t('import.subtitle')}</p>
-        </div>
-      </header>
+      <PageHeading section="import" className="import-heading" />
 
       <section className="import-steps" aria-label={t('import.stepsLabel')}>
-        <article>
-          <span>1</span>
-          <div><strong>{t('import.stepOneTitle')}</strong><small>{t('import.stepOneBody')}</small></div>
-        </article>
-        <ArrowRight aria-hidden="true" />
-        <article>
-          <span>2</span>
-          <div><strong>{t('import.stepTwoTitle')}</strong><small>{t('import.stepTwoBody')}</small></div>
-        </article>
-        <ArrowRight aria-hidden="true" />
-        <article>
-          <span>3</span>
-          <div><strong>{t('import.stepThreeTitle')}</strong><small>{t('import.stepThreeBody')}</small></div>
-        </article>
+        {['One', 'Two', 'Three'].map((step, index) => (
+          <Fragment key={step}>
+            {index > 0 && <ArrowRight aria-hidden="true" />}
+            <article>
+              <span>{index + 1}</span>
+              <div><strong>{t(`import.step${step}Title`)}</strong><small>{t(`import.step${step}Body`)}</small></div>
+            </article>
+          </Fragment>
+        ))}
       </section>
 
       <section className="import-grid">
@@ -162,11 +143,11 @@ export function ImportPage() {
           </label>
 
           {selectionError && <div className="inline-alert inline-alert--error"><AlertCircle size={18} /> {selectionError}</div>}
-          {requestError && <div className="inline-alert inline-alert--error"><AlertCircle size={18} /> {requestError}</div>}
+          {upload.error && <div className="inline-alert inline-alert--error"><AlertCircle size={18} /> {upload.error}</div>}
 
-          <button className="primary-button import-submit" type="button" disabled={!file || importing} onClick={handleImport}>
-            {importing ? <LoaderCircle className="spin" size={19} /> : <UploadCloud size={19} />}
-            {importing ? t('import.importing') : t('import.submit')}
+          <button className="primary-button import-submit" type="button" disabled={!file || upload.busy} onClick={handleImport}>
+            {upload.busy ? <LoaderCircle className="spin" size={19} /> : <UploadCloud size={19} />}
+            {upload.busy ? t('import.importing') : t('import.submit')}
           </button>
 
           {result && (

@@ -13,11 +13,14 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.time.OffsetDateTime;
+import org.hibernate.annotations.BatchSize;
 import org.hibernate.annotations.CreationTimestamp;
 
 /** Registra la identidad y el resultado de cada archivo importado. */
 @Entity
 @Table(name = "import_batch")
+// El libro de operaciones resuelve los lotes de sus movimientos en una consulta, no en una por lote.
+@BatchSize(size = 100)
 public class ImportBatch {
 
     @Id

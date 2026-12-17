@@ -1,5 +1,8 @@
 package com.porbe.app.report;
 
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import java.time.Clock;
 import java.time.DateTimeException;
 import java.time.DayOfWeek;
@@ -34,13 +37,18 @@ public class PortfolioReportScheduleService {
     }
 
     @Transactional
-    public PortfolioReportScheduleResponse current() {
+    public Response current() {
         return toResponse(schedule());
     }
 
     @Transactional
-    public PortfolioReportScheduleResponse update(PortfolioReportScheduleRequest request, String username) {
-        var timezone = validTimezone(request.timezone());
+    public Response update(Request request, String username) {
+        ZoneId timezone;
+        try {
+            timezone = ZoneId.of(request.timezone().trim());
+        } catch (DateTimeException exception) {
+            throw new IllegalArgumentException("Selecciona una zona horaria válida.");
+        }
         var schedule = schedule();
         schedule.update(request.enabled(), request.dayOfWeek(), request.runTime(), timezone.getId(), username);
         return toResponse(repository.save(schedule));
@@ -48,20 +56,21 @@ public class PortfolioReportScheduleService {
 
     @Transactional
     public PortfolioReportAiSettings aiSettings() {
-        return toAiSettings(schedule());
+        return schedule().aiSettings();
     }
 
     @Transactional
-    public PortfolioReportAiSettings updateAi(PortfolioReportAiSettingsRequest request, String username) {
+    public PortfolioReportAiSettings updateAi(PortfolioReportAiSettings request, String username) {
         var schedule = schedule();
         schedule.updateAi(request.enabled(), request.model().trim(), request.effort(), username);
-        return toAiSettings(repository.save(schedule));
+        return repository.save(schedule).aiSettings();
     }
 
     /** Marca la ejecución antes de generar artefactos para impedir reclamos duplicados. */
     @Transactional
     public Optional<ZoneId> claimIfDue() {
-        var schedule = scheduleForUpdate();
+        // Bloquea la fila para que dos instancias no reclamen la misma ejecución.
+        var schedule = repository.findByIdForUpdate(PortfolioReportSchedule.WEEKLY_REPORT).orElseGet(this::newSchedule);
         var now = clock.instant();
         if (!schedule.isDue(now)) {
             return Optional.empty();
@@ -79,26 +88,15 @@ public class PortfolioReportScheduleService {
     }
 
     private PortfolioReportSchedule schedule() {
-        return repository.findById(PortfolioReportSchedule.WEEKLY_REPORT)
-                .orElseGet(this::newSchedule);
-    }
-
-    /** Bloquea la fila para que dos instancias no reclamen la misma ejecución. */
-    private PortfolioReportSchedule scheduleForUpdate() {
-        return repository.findByIdForUpdate(PortfolioReportSchedule.WEEKLY_REPORT)
-                .orElseGet(this::newSchedule);
+        return repository.findById(PortfolioReportSchedule.WEEKLY_REPORT).orElseGet(this::newSchedule);
     }
 
     private PortfolioReportSchedule newSchedule() {
-        return repository.save(new PortfolioReportSchedule(
-                DayOfWeek.FRIDAY,
-                LocalTime.of(17, 30),
-                DEFAULT_ZONE.getId(),
-                "system"));
+        return repository.save(new PortfolioReportSchedule(DayOfWeek.FRIDAY, LocalTime.of(17, 30), DEFAULT_ZONE.getId(), "system"));
     }
 
-    private PortfolioReportScheduleResponse toResponse(PortfolioReportSchedule schedule) {
-        return new PortfolioReportScheduleResponse(
+    private Response toResponse(PortfolioReportSchedule schedule) {
+        return new Response(
                 schedule.isEnabled(),
                 schedule.getDayOfWeek(),
                 schedule.getRunTime().format(TIME_FORMAT),
@@ -113,18 +111,28 @@ public class PortfolioReportScheduleService {
                 deliveryProvider.channel());
     }
 
-    private PortfolioReportAiSettings toAiSettings(PortfolioReportSchedule schedule) {
-        return new PortfolioReportAiSettings(
-                schedule.isAiEnabled(),
-                schedule.getAiModel(),
-                schedule.getAiEffort());
+    /** Día, hora y zona horaria elegidos para el informe automático. */
+    public record Request(
+            boolean enabled,
+            @NotNull(message = "Selecciona un día de la semana.") DayOfWeek dayOfWeek,
+            @NotNull(message = "Selecciona una hora.") LocalTime runTime,
+            @NotBlank(message = "Indica una zona horaria.")
+            @Size(max = 80, message = "La zona horaria es demasiado larga.") String timezone) {
     }
 
-    private ZoneId validTimezone(String value) {
-        try {
-            return ZoneId.of(value.trim());
-        } catch (DateTimeException exception) {
-            throw new IllegalArgumentException("Selecciona una zona horaria válida.");
-        }
+    /** Programación visible del informe semanal y estado del canal de entrega. */
+    public record Response(
+            boolean enabled,
+            DayOfWeek dayOfWeek,
+            String runTime,
+            String timezone,
+            OffsetDateTime nextRunAt,
+            OffsetDateTime lastRunAt,
+            String lastRunStatus,
+            String lastRunMessage,
+            String updatedBy,
+            OffsetDateTime updatedAt,
+            boolean deliveryConfigured,
+            String deliveryChannel) {
     }
 }

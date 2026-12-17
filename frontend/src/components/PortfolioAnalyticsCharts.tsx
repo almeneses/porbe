@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { PortfolioPosition, PortfolioSummary } from '../portfolio/api'
-import { formatCurrency, formatPercentage } from '../utils/formatters'
+import { formatCurrency, formatPercentage, gainClass } from '../utils/formatters'
 
 interface ChartItem {
   label: string
@@ -135,8 +135,4 @@ function donutGradient(items: ChartItem[]) {
     return stop
   })
   return `conic-gradient(${stops.join(', ')})`
-}
-
-function gainClass(value: number) {
-  return value > 0 ? 'positive' : 'negative'
 }

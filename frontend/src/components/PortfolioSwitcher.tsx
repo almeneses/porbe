@@ -1,9 +1,10 @@
 import { BriefcaseBusiness, LoaderCircle, Pencil, Plus, X } from 'lucide-react'
 import { useState } from 'react'
-import { createPortal } from 'react-dom'
-import { ApiRequestError } from '../auth/api'
-import { usePortfolio } from '../portfolio/PortfolioProvider'
+import type { FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useAction } from '../hooks'
+import { usePortfolio } from '../portfolio/PortfolioProvider'
+import { Modal } from './ui'
 
 /** Permite cambiar, crear y renombrar portafolios desde cualquier pantalla. */
 export function PortfolioSwitcher({ compact = false }: { compact?: boolean }) {
@@ -11,28 +12,20 @@ export function PortfolioSwitcher({ compact = false }: { compact?: boolean }) {
   const { portfolios, activePortfolio, selectPortfolio, createPortfolio, renamePortfolio } = usePortfolio()
   const [dialog, setDialog] = useState<'create' | 'rename' | null>(null)
   const [name, setName] = useState('')
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const save = useAction()
 
   function open(kind: 'create' | 'rename') {
     setDialog(kind)
     setName(kind === 'rename' ? activePortfolio.name : '')
-    setError(null)
+    save.clear()
   }
 
-  async function save(event: React.FormEvent<HTMLFormElement>) {
+  function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    setSaving(true)
-    setError(null)
-    try {
-      if (dialog === 'create') await createPortfolio(name)
-      else await renamePortfolio(activePortfolio.id, name)
+    void save.run(async () => {
+      await (dialog === 'create' ? createPortfolio(name) : renamePortfolio(activePortfolio.id, name))
       setDialog(null)
-    } catch (requestError) {
-      setError(requestError instanceof ApiRequestError ? requestError.message : t('portfolio.saveError'))
-    } finally {
-      setSaving(false)
-    }
+    }, t('portfolio.saveError'))
   }
 
   return (
@@ -46,18 +39,17 @@ export function PortfolioSwitcher({ compact = false }: { compact?: boolean }) {
         <button type="button" title={t('portfolio.rename')} aria-label={t('portfolio.rename')} onClick={() => open('rename')}><Pencil size={14} /></button>
         <button type="button" title={t('portfolio.create')} aria-label={t('portfolio.create')} onClick={() => open('create')}><Plus size={15} /></button>
       </div>
-      {dialog && createPortal(
-        <div className="dialog-backdrop" role="presentation">
+      {dialog && (
+        <Modal>
           <section className="portfolio-dialog" role="dialog" aria-modal="true" aria-labelledby="portfolio-dialog-title">
             <header><div><span className="eyebrow">{t('portfolio.organization')}</span><h2 id="portfolio-dialog-title">{t(dialog === 'create' ? 'portfolio.createTitle' : 'portfolio.renameTitle')}</h2><p>{t('portfolio.dialogBody')}</p></div><button type="button" aria-label={t('portfolio.close')} onClick={() => setDialog(null)}><X size={18} /></button></header>
-            <form onSubmit={save}>
+            <form onSubmit={submit}>
               <label><span>{t('portfolio.name')}</span><input autoFocus value={name} maxLength={120} onChange={(event) => setName(event.target.value)} required /></label>
-              {error && <div className="inline-alert inline-alert--error">{error}</div>}
-              <div className="dialog-actions"><button className="quiet-button" type="button" onClick={() => setDialog(null)} disabled={saving}>{t('portfolio.cancel')}</button><button className="secondary-button" type="submit" disabled={saving || !name.trim()}>{saving ? <LoaderCircle className="spin" size={16} /> : dialog === 'create' ? <Plus size={16} /> : <Pencil size={16} />}{t(dialog === 'create' ? 'portfolio.createAction' : 'portfolio.saveName')}</button></div>
+              {save.error && <div className="inline-alert inline-alert--error">{save.error}</div>}
+              <div className="dialog-actions"><button className="quiet-button" type="button" onClick={() => setDialog(null)} disabled={save.busy}>{t('portfolio.cancel')}</button><button className="secondary-button" type="submit" disabled={save.busy || !name.trim()}>{save.busy ? <LoaderCircle className="spin" size={16} /> : dialog === 'create' ? <Plus size={16} /> : <Pencil size={16} />}{t(dialog === 'create' ? 'portfolio.createAction' : 'portfolio.saveName')}</button></div>
             </form>
           </section>
-        </div>,
-        document.body,
+        </Modal>
       )}
     </div>
   )

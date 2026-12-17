@@ -100,26 +100,26 @@ public class YahooFinanceMarketDataClient implements MarketDataProvider {
         var exchangeZone = zone(exchangeTimezone);
         var regularEnd = longValue(meta.path("currentTradingPeriod").path("regular").path("end"));
         var timestamps = result.path("timestamp");
-        var quote = first(result.path("indicators").path("quote"));
-        var adjusted = first(result.path("indicators").path("adjclose")).path("adjclose");
+        var quote = result.path("indicators").path("quote").path(0);
+        var adjusted = result.path("indicators").path("adjclose").path(0).path("adjclose");
         var bars = new ArrayList<DailyMarketBar>();
 
         if (timestamps.isArray() && quote.isObject()) {
             for (int index = 0; index < timestamps.size(); index++) {
-                var timestamp = longAt(timestamps, index);
-                var close = decimalAt(quote.path("close"), index);
+                var timestamp = longValue(timestamps.path(index));
+                var close = decimal(quote.path("close").path(index));
                 if (timestamp == null || close == null) {
                     continue;
                 }
                 var date = Instant.ofEpochSecond(timestamp).atZone(exchangeZone).toLocalDate();
                 bars.add(new DailyMarketBar(
                         date,
-                        decimalAt(quote.path("open"), index),
-                        decimalAt(quote.path("high"), index),
-                        decimalAt(quote.path("low"), index),
+                        decimal(quote.path("open").path(index)),
+                        decimal(quote.path("high").path(index)),
+                        decimal(quote.path("low").path(index)),
                         close,
-                        decimalAt(adjusted, index),
-                        longAt(quote.path("volume"), index),
+                        decimal(adjusted.path(index)),
+                        longValue(quote.path("volume").path(index)),
                         isAlwaysFinal(ticker) || isFinalClose(date, exchangeZone, regularEnd)));
             }
         }
@@ -172,18 +172,6 @@ public class YahooFinanceMarketDataClient implements MarketDataProvider {
         } catch (ZoneRulesException exception) {
             return ZoneOffset.UTC;
         }
-    }
-
-    private JsonNode first(JsonNode array) {
-        return array.isArray() && !array.isEmpty() ? array.get(0) : objectMapper.missingNode();
-    }
-
-    private BigDecimal decimalAt(JsonNode array, int index) {
-        return array.isArray() && index < array.size() ? decimal(array.get(index)) : null;
-    }
-
-    private Long longAt(JsonNode array, int index) {
-        return array.isArray() && index < array.size() ? longValue(array.get(index)) : null;
     }
 
     private BigDecimal decimal(JsonNode node) {

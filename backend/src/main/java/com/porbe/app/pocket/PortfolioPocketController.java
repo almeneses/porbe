@@ -1,5 +1,7 @@
 package com.porbe.app.pocket;
 
+import com.porbe.app.pocket.PortfolioPocketService.PocketRequest;
+import com.porbe.app.pocket.PortfolioPocketService.PocketResponse;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -31,9 +33,7 @@ public class PortfolioPocketController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    PocketResponse create(
-            @RequestParam(required = false) Long portfolioId,
-            @RequestBody PocketRequest request) {
+    PocketResponse create(@RequestParam(required = false) Long portfolioId, @RequestBody PocketRequest request) {
         return service.create(portfolioId, request);
     }
 
@@ -46,17 +46,13 @@ public class PortfolioPocketController {
     }
 
     @PostMapping("/{id}/close")
-    PocketResponse close(
-            @RequestParam(required = false) Long portfolioId,
-            @PathVariable Long id) {
+    PocketResponse close(@RequestParam(required = false) Long portfolioId, @PathVariable Long id) {
         return service.close(portfolioId, id);
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void delete(
-            @RequestParam(required = false) Long portfolioId,
-            @PathVariable Long id) {
+    void delete(@RequestParam(required = false) Long portfolioId, @PathVariable Long id) {
         service.delete(portfolioId, id);
     }
 }

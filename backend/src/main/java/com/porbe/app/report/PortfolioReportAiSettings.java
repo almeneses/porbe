@@ -1,5 +1,12 @@
 package com.porbe.app.report;
 
-/** Selección persistida utilizada al redactar el comentario del informe. */
-public record PortfolioReportAiSettings(boolean enabled, String model, String effort) {
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+
+/** Selección persistida para redactar el comentario del informe; también es el cuerpo editable de la API. */
+public record PortfolioReportAiSettings(
+        boolean enabled,
+        @NotBlank @Size(max = 120) String model,
+        @NotBlank @Pattern(regexp = "low|medium|high|xhigh|max|ultra") String effort) {
 }

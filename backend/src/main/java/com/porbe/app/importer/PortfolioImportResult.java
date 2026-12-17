@@ -30,4 +30,8 @@ public record PortfolioImportResult(
                 "No se importó ninguna operación. Corrige los errores y vuelve a cargar el archivo.",
                 List.copyOf(errors));
     }
+
+    /** Describe un error de validación localizado en una fila o en el archivo. */
+    public record ImportRowError(Integer row, String field, String message) {
+    }
 }

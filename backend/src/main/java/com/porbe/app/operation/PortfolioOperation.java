@@ -101,16 +101,16 @@ public class PortfolioOperation {
             String notes) {
         this.portfolio = portfolio;
         this.importBatch = importBatch;
-        this.date = date;
-        this.type = type;
-        this.ticker = ticker;
-        this.name = name;
-        this.quantity = quantity;
-        this.unitPrice = unitPrice;
-        this.commission = commission;
-        this.totalAmount = totalAmount;
-        this.notes = notes;
-        this.updatedBy = importBatch.getImportedBy();
+        update(date, type, ticker, name, quantity, unitPrice, commission, totalAmount, notes,
+                importBatch.getImportedBy());
+    }
+
+    /** Crea la operación validada de un lote, sea importado desde Excel o manual. */
+    public static PortfolioOperation from(Portfolio portfolio, ImportBatch batch, OperationData data) {
+        var operation = new PortfolioOperation(portfolio, batch, data.date(), data.type(), data.ticker(), data.name(),
+                data.quantity(), data.unitPrice(), data.commission(), data.totalAmount(), data.notes());
+        operation.setCurrency(data.currency());
+        return operation;
     }
 
     /** Sustituye los datos financieros conservando el origen y el identificador. */
@@ -135,6 +135,12 @@ public class PortfolioOperation {
         this.totalAmount = totalAmount;
         this.notes = notes;
         this.updatedBy = username;
+    }
+
+    public void update(OperationData data, String username) {
+        update(data.date(), data.type(), data.ticker(), data.name(), data.quantity(), data.unitPrice(),
+                data.commission(), data.totalAmount(), data.notes(), username);
+        setCurrency(data.currency());
     }
 
     public String getCurrency() {

@@ -64,16 +64,16 @@ class PortfolioReportAiGuidanceTest {
         guidanceRepository.deleteAll();
         reportRepository.deleteAll();
         portfolioId = portfolios.create("IA " + System.nanoTime()).id();
-        data = new PortfolioReportData(portfolioId, "Prueba", LocalDate.of(2026, 10, 5), LocalDate.of(2026, 10, 9),
+        data = new PortfolioReportData("Prueba", LocalDate.of(2026, 10, 5), LocalDate.of(2026, 10, 9),
                 LocalDate.of(2026, 10, 2), LocalDate.of(2026, 10, 9), "COP", BigDecimal.ZERO, BigDecimal.ZERO,
-                null, null, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+                null, null, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
                 BigDecimal.TEN, BigDecimal.TEN, BigDecimal.TEN, 0, List.of(), List.of(), List.of(), List.of(),
-                List.of(), List.of(), true, 0, 0, null, List.of());
+                List.of(), true, 0, 0, null, List.of());
         when(calculator.calculate(eq(portfolioId), any(), any())).thenReturn(data);
         // No actual CLI, browser or delivery is invoked by these lifecycle tests.
         when(history.weeklyHistory(eq(portfolioId), any(), any())).thenReturn(
                 org.mockito.Mockito.mock(PortfolioHistoryResponse.class));
-        when(renderer.render(any(), any())).thenReturn(new PortfolioReportArtifacts(new byte[]{1}, new byte[]{2}));
+        when(renderer.render(any(), any())).thenReturn(new PortfolioReportArtifactRenderer.Artifacts(new byte[]{1}, new byte[]{2}));
         when(ai.create(any(), any(), anyString(), any(), any())).thenReturn(note);
         when(ai.create(any(), any())).thenReturn(note);
     }
@@ -137,9 +137,9 @@ class PortfolioReportAiGuidanceTest {
         var secondClaim = guidance.claim(portfolioId, second.getId());
         assertThat(secondClaim.revision()).isEqualTo(firstClaim.revision());
         assertThat(reportRepository.findById(first.getId()).orElseThrow().getStatus()).isEqualTo("FAILED");
-        assertThatThrownBy(() -> guidance.ready(first, new PortfolioReportArtifacts(new byte[]{1}, new byte[]{2}), firstClaim, true))
+        assertThatThrownBy(() -> guidance.ready(first, new PortfolioReportArtifactRenderer.Artifacts(new byte[]{1}, new byte[]{2}), firstClaim, true))
                 .hasMessageContaining("expiró");
-        guidance.ready(second, new PortfolioReportArtifacts(new byte[]{1}, new byte[]{2}), secondClaim, true);
+        guidance.ready(second, new PortfolioReportArtifactRenderer.Artifacts(new byte[]{1}, new byte[]{2}), secondClaim, true);
         assertThat(guidance.current(portfolioId).status()).isEqualTo("USED");
     }
 

@@ -1,11 +1,13 @@
 package com.porbe.app.pocket;
 
+import com.porbe.app.auth.ApiException;
 import com.porbe.app.market.MarketInstrumentRepository;
 import com.porbe.app.market.MarketPriceDaily;
 import com.porbe.app.market.MarketPriceDailyRepository;
+import com.porbe.app.portfolio.Portfolio;
+import com.porbe.app.portfolio.PortfolioHistoryService;
 import com.porbe.app.portfolio.PortfolioPositionResponse;
 import com.porbe.app.portfolio.PortfolioService;
-import com.porbe.app.portfolio.PortfolioValuationService;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
@@ -29,7 +31,7 @@ public class PortfolioPocketService {
 
     private final PortfolioPocketRepository repository;
     private final PortfolioService portfolioService;
-    private final PortfolioValuationService valuationService;
+    private final PortfolioHistoryService valuationService;
     private final MarketInstrumentRepository instrumentRepository;
     private final MarketPriceDailyRepository priceRepository;
     private final Clock clock;
@@ -37,7 +39,7 @@ public class PortfolioPocketService {
     public PortfolioPocketService(
             PortfolioPocketRepository repository,
             PortfolioService portfolioService,
-            PortfolioValuationService valuationService,
+            PortfolioHistoryService valuationService,
             MarketInstrumentRepository instrumentRepository,
             MarketPriceDailyRepository priceRepository,
             Clock clock) {
@@ -59,28 +61,13 @@ public class PortfolioPocketService {
                 .toList();
     }
 
-    /** Lista cruda para la valoración histórica; cada semana aplica su propio tipo de cambio. */
-    @Transactional(readOnly = true)
-    public List<PortfolioPocket> pockets(Long portfolioId) {
-        var portfolio = portfolioService.getPortfolio(portfolioId);
-        return repository.findAllByPortfolioOrderByStartDateAscIdAsc(portfolio);
-    }
-
     @Transactional
     public PocketResponse create(Long portfolioId, PocketRequest request) {
         var data = validate(request);
         var portfolio = portfolioService.getPortfolio(portfolioId);
         ensureFunded(portfolio, data, null);
-        var pocket = repository.save(new PortfolioPocket(
-                portfolio,
-                data.name(),
-                data.type(),
-                data.currency(),
-                data.principal(),
-                data.annualRate(),
-                data.startDate(),
-                data.termDays()));
-        return response(pocket, today(), fxAt(today()));
+        return response(repository.save(new PortfolioPocket(portfolio, data.name(), data.type(), data.currency(),
+                data.principal(), data.annualRate(), data.startDate(), data.termDays())));
     }
 
     @Transactional
@@ -91,15 +78,9 @@ public class PortfolioPocketService {
         }
         var data = validate(request);
         ensureFunded(pocket.getPortfolio(), data, pocket.getId());
-        pocket.update(
-                data.name(),
-                data.type(),
-                data.currency(),
-                data.principal(),
-                data.annualRate(),
-                data.startDate(),
+        pocket.update(data.name(), data.type(), data.currency(), data.principal(), data.annualRate(), data.startDate(),
                 data.termDays());
-        return response(repository.save(pocket), today(), fxAt(today()));
+        return response(repository.save(pocket));
     }
 
     @Transactional
@@ -109,7 +90,7 @@ public class PortfolioPocketService {
             throw new IllegalArgumentException("El bolsillo ya está cerrado.");
         }
         pocket.close(OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC));
-        return response(repository.save(pocket), today(), fxAt(today()));
+        return response(repository.save(pocket));
     }
 
     /**
@@ -121,11 +102,12 @@ public class PortfolioPocketService {
         repository.delete(find(portfolioId, id));
     }
 
-    /** El principal no puede superar el efectivo disponible en esa moneda. */
-    private void ensureFunded(
-            com.porbe.app.portfolio.Portfolio portfolio,
-            ValidatedPocket data,
-            Long currentPocketId) {
+    /**
+     * El principal no puede superar el efectivo disponible en esa moneda. En USD el disponible es
+     * la posición COP=X más el rendimiento ya liquidado de bolsillos USD; solo comprometen capital
+     * los bolsillos abiertos de la misma moneda.
+     */
+    private void ensureFunded(Portfolio portfolio, ValidatedPocket data, Long currentPocketId) {
         var summary = valuationService.currentSummary(portfolio.getId());
         var available = "USD".equals(data.currency())
                 ? summary.positions().stream()
@@ -151,11 +133,15 @@ public class PortfolioPocketService {
         var portfolio = portfolioService.getPortfolio(portfolioId);
         return repository.findById(id)
                 .filter(pocket -> pocket.getPortfolio().getId().equals(portfolio.getId()))
-                .orElseThrow(() -> new PocketNotFoundException("El bolsillo no existe en el portafolio seleccionado."));
+                .orElseThrow(() -> ApiException.notFound(
+                        "BOLSILLO_NO_ENCONTRADO", "El bolsillo no existe en el portafolio seleccionado."));
+    }
+
+    private PocketResponse response(PortfolioPocket pocket) {
+        return response(pocket, today(), fxAt(today()));
     }
 
     private PocketResponse response(PortfolioPocket pocket, LocalDate today, MarketPriceDaily fx) {
-        var status = pocket.statusAt(today);
         var accruedYield = pocket.yieldAt(today);
         var balance = pocket.balanceAt(today);
         var dailyYield = pocket.dailyYieldAt(today);
@@ -170,7 +156,7 @@ public class PortfolioPocketService {
                 pocket.getStartDate(),
                 pocket.getTermDays(),
                 pocket.maturityDate(),
-                status.name(),
+                pocket.statusAt(today).name(),
                 pocket.daysAccruedAt(today),
                 Math.max(0, pocket.getTermDays() - pocket.daysAccruedAt(today)),
                 accruedYield,
@@ -190,17 +176,14 @@ public class PortfolioPocketService {
         if ("COP".equals(pocket.getCurrency())) {
             return amount.setScale(MONEY_SCALE, RoundingMode.HALF_UP);
         }
-        if (fx == null) {
-            return null;
-        }
-        return amount.multiply(fx.getClose()).setScale(MONEY_SCALE, RoundingMode.HALF_UP);
+        return fx == null ? null : amount.multiply(fx.getClose()).setScale(MONEY_SCALE, RoundingMode.HALF_UP);
     }
 
     private MarketPriceDaily fxAt(LocalDate date) {
-        var instrument = instrumentRepository.findByTicker("COP=X").orElse(null);
-        return instrument == null ? null
-                : priceRepository.findTopByInstrumentAndPriceDateLessThanEqualOrderByPriceDateDesc(instrument, date)
-                        .orElse(null);
+        return instrumentRepository.findByTicker("COP=X")
+                .flatMap(instrument -> priceRepository.findTopByInstrumentAndPriceDateLessThanEqualOrderByPriceDateDesc(
+                        instrument, date))
+                .orElse(null);
     }
 
     private LocalDate today() {
@@ -259,5 +242,41 @@ public class PortfolioPocketService {
             BigDecimal annualRate,
             LocalDate startDate,
             int termDays) {
+    }
+
+    /** Datos editables de un bolsillo o CDT. */
+    public record PocketRequest(
+            String name,
+            String type,
+            String currency,
+            BigDecimal principal,
+            BigDecimal annualRate,
+            LocalDate startDate,
+            Integer termDays) {
+    }
+
+    /** Vista calculada de un bolsillo para la interfaz. */
+    public record PocketResponse(
+            Long id,
+            String name,
+            String type,
+            String typeLabel,
+            String currency,
+            BigDecimal principal,
+            BigDecimal annualRate,
+            LocalDate startDate,
+            int termDays,
+            LocalDate maturityDate,
+            String status,
+            int daysAccrued,
+            int daysRemaining,
+            BigDecimal accruedYield,
+            BigDecimal accruedYieldBase,
+            BigDecimal balance,
+            BigDecimal balanceBase,
+            BigDecimal dailyYield,
+            BigDecimal dailyYieldBase,
+            OffsetDateTime closedAt,
+            boolean deletable) {
     }
 }

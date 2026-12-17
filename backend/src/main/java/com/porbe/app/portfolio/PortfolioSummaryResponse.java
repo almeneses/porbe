@@ -29,4 +29,8 @@ public record PortfolioSummaryResponse(
         List<PortfolioValuationIssue> issues,
         BigDecimal pocketYield,
         BigDecimal pocketCashUsd) {
+
+    /** Advertencia que impide calcular con precisión una posición del portafolio. */
+    public record PortfolioValuationIssue(String ticker, String code, String message) {
+    }
 }

@@ -89,15 +89,10 @@ public class PortfolioPocket {
             LocalDate startDate,
             int termDays) {
         this.portfolio = portfolio;
-        this.name = name;
-        this.type = type;
-        this.currency = currency;
-        this.principal = principal;
-        this.annualRate = annualRate;
-        this.startDate = startDate;
-        this.termDays = termDays;
+        update(name, type, currency, principal, annualRate, startDate, termDays);
     }
 
+    /** Corrige los datos de un bolsillo aún abierto; uno cerrado ya se reclasificó a efectivo. */
     public void update(
             String name,
             PocketType type,
@@ -229,9 +224,5 @@ public class PortfolioPocket {
 
     public OffsetDateTime getClosedAt() {
         return closedAt;
-    }
-
-    public OffsetDateTime getCreatedAt() {
-        return createdAt;
     }
 }
