@@ -109,8 +109,8 @@ class PortfolioReportHtmlRendererTest {
     }
 
     /**
-     * Los bolsillos se agrupan por moneda con su cadena de renovaciones, y la dona reparte el 100 %
-     * entre acciones y bolsillos: las acciones se escalan por 1 - participación de los bolsillos.
+     * Los bolsillos se agrupan por moneda con su cadena de renovaciones, y la barra reparte el 100 %
+     * del valor del portafolio entre acciones y bolsillos ya escalados.
      */
     @Test
     void rendersPocketGroupsAsAssetsOfTheDonut() {
@@ -130,7 +130,7 @@ class PortfolioReportHtmlRendererTest {
                 new BigDecimal("20"), new BigDecimal("220"), new BigDecimal("0.09"),
                 new BigDecimal("2000"), new BigDecimal("1000"), new BigDecimal("2200"),
                 0, List.of(), List.of(), List.of(), List.of(),
-                List.of(allocation("A.CL", "Alfa", "0.6"), allocation("B.CL", "Beta", "0.4")),
+                List.of(allocation("A.CL", "Alfa", "0.48"), allocation("B.CL", "Beta", "0.32")),
                 true, 0, 0,
                 new PortfolioReportData.PocketYield(new BigDecimal("390000"), new BigDecimal("0.0812"), List.of(usd, cop)),
                 List.of(allocation("POCKET-USD", "Dólares", "0.15"), allocation("POCKET-COP", "Ahorros en pesos", "0.05")));

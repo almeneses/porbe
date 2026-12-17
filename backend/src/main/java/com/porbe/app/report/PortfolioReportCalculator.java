@@ -146,9 +146,28 @@ public class PortfolioReportCalculator {
         }
         var stocks = end.positions().stream()
                 .filter(this::includedInAllocation)
+                .filter(position -> !"COP=X".equals(position.ticker()))
                 .sorted(Comparator.comparing(PortfolioWeeklyPositionResponse::marketValue).reversed())
                 .toList();
-        var stockTotal = sum(stocks.stream().map(PortfolioWeeklyPositionResponse::marketValue));
+        var dollarPosition = end.positions().stream()
+                .filter(position -> "COP=X".equals(position.ticker()))
+                .findFirst().orElse(null);
+        var pocketCurrentTotal = sum(pocketGroups.stream()
+                .map(group -> currentPocketValue(group)));
+        var compositionTotal = end.portfolioValue().signum() > 0
+                ? end.portfolioValue()
+                : sum(stocks.stream().map(PortfolioWeeklyPositionResponse::marketValue))
+                        .add(pocketCurrentTotal).add(end.cashBalance());
+        var stockAllocations = new ArrayList<>(assetAllocation(stocks, compositionTotal, icons));
+        var cashValue = availableCash(end.cashBalance(), dollarPosition, pocketRows,
+                history.baseCurrency().toString());
+        if (compositionTotal.signum() > 0 && cashValue.signum() > 0) {
+            stockAllocations.add(new Allocation("CASH", "Efectivo", share(cashValue, compositionTotal), null));
+        }
+        var pocketInvestedTotal = sum(pocketGroups.stream().map(PortfolioPocketPerformance.Group::invested));
+        var pocketBaseReturn = pocketInvestedTotal.signum() == 0 ? null
+                : sum(pocketGroups.stream().map(PortfolioPocketPerformance.Group::result))
+                        .divide(pocketInvestedTotal, RATE_SCALE, RoundingMode.HALF_UP);
         var provisionalPrices = (int) end.positions().stream()
                 .filter(position -> position.quantity().signum() != 0 && position.provisionalPrice())
                 .count();
@@ -175,31 +194,80 @@ public class PortfolioReportCalculator {
                 chart,
                 gainsByAsset,
                 dividendsByAsset,
-                assetAllocation(stocks, stockTotal, icons),
+                stockAllocations,
                 end.valuationComplete() && provisionalPrices == 0 && end.timeWeightedReturn() != null,
                 provisionalPrices,
                 end.unpricedPositions(),
                 new PortfolioReportData.PocketYield(
                         roundMoney(sum(pocketGroups.stream().map(PortfolioPocketPerformance.Group::result))),
-                        PortfolioPocketPerformance.weightedReturn(pocketRows),
+                        pocketBaseReturn,
                         pocketGroups),
-                pocketAllocations(pocketGroups, stockTotal),
+                pocketAllocations(pocketGroups, compositionTotal),
                 roundMoney(periodDividends),
                 roundMoney(priceContribution));
     }
 
     /**
-     * Suma cada bolsillo como una posición más para la asignación del gráfico: su valor es el
-     * capital más su rendimiento, ya en moneda base con el efecto del tipo de cambio incluido.
-     * La participación se mide sobre acciones + bolsillos para que la dona reparta el 100 %.
+     * Cada grupo de bolsillos entra como un activo más con su valor actual (solo tramos abiertos,
+     * para no duplicar el principal de una renovación), medido sobre el valor total del portafolio.
      */
-    private List<Allocation> pocketAllocations(List<PortfolioPocketPerformance.Group> groups, BigDecimal stockTotal) {
-        var total = stockTotal.add(sum(groups.stream().map(PortfolioPocketPerformance.Group::value)));
-        return groups.stream().map(group -> new Allocation(
-                "POCKET-" + group.currency(),
-                group.name(),
-                total.signum() == 0 ? BigDecimal.ZERO : share(group.value(), total),
-                null)).toList();
+    private List<Allocation> pocketAllocations(List<PortfolioPocketPerformance.Group> groups, BigDecimal total) {
+        if (total.signum() == 0) {
+            return List.of();
+        }
+        return groups.stream()
+                .map(group -> new Allocation(
+                        "POCKET-" + group.currency(),
+                        group.name(),
+                        share(currentPocketValue(group), total),
+                        null))
+                .filter(allocation -> allocation.rate().signum() > 0)
+                .toList();
+    }
+
+    /** Valor hoy de los tramos abiertos del grupo, sin contar renovaciones ya cerradas. */
+    private static BigDecimal currentPocketValue(PortfolioPocketPerformance.Group group) {
+        return group.rows().stream()
+                .filter(PortfolioPocketPerformance.Row::open)
+                .map(PortfolioPocketPerformance.Row::value)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    /**
+     * Efectivo libre para la composición: el saldo en pesos menos los principales de bolsillos
+     * abiertos en la moneda base (ese principal sigue en el saldo de efectivo) más los dólares
+     * disponibles fuera de bolsillos.
+     */
+    static BigDecimal availableCash(BigDecimal cashBalance, PortfolioWeeklyPositionResponse dollarPosition,
+            List<PortfolioPocketPerformance.Row> pocketRows, String baseCurrency) {
+        var openBasePrincipals = pocketRows.stream()
+                .filter(row -> row.open() && baseCurrency.equalsIgnoreCase(row.currency()))
+                .map(row -> row.value().subtract(row.income()))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        return cashBalance.subtract(openBasePrincipals).max(BigDecimal.ZERO)
+                .add(usdAvailableValue(dollarPosition, pocketRows));
+    }
+
+    /**
+     * Dólares disponibles fuera de bolsillos: la posición COP=X menos los principales abiertos
+     * (a la tasa del corte) más los rendimientos ya liquidados en USD, también a la tasa del corte.
+     */
+    private static BigDecimal usdAvailableValue(
+            PortfolioWeeklyPositionResponse dollarPosition, List<PortfolioPocketPerformance.Row> pocketRows) {
+        if (dollarPosition == null || dollarPosition.marketValue() == null || dollarPosition.closePrice() == null) {
+            return BigDecimal.ZERO;
+        }
+        var fx = dollarPosition.closePrice();
+        var openPrincipals = pocketRows.stream()
+                .filter(row -> row.open() && "USD".equalsIgnoreCase(row.currency()))
+                .map(row -> row.value().subtract(row.income()))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        var settledYields = pocketRows.stream()
+                .filter(row -> !row.open() && "USD".equalsIgnoreCase(row.currency()))
+                .map(row -> row.nominal().multiply(fx))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        return dollarPosition.marketValue().subtract(openPrincipals).add(settledYields)
+                .max(BigDecimal.ZERO);
     }
 
     private List<PortfolioPocketPerformance.Row> pocketRows(Portfolio portfolio, LocalDate cutoff) {
@@ -280,20 +348,14 @@ public class PortfolioReportCalculator {
                 && position.marketValue().signum() > 0;
     }
 
-    /** Conserva las cuatro acciones principales (ya ordenadas por valor) y reúne el resto. */
+    /** Todas las acciones (sin la posición de dólares COP=X) medidas sobre el valor del portafolio. */
     private List<Allocation> assetAllocation(
             List<PortfolioWeeklyPositionResponse> stocks, BigDecimal total, Map<String, byte[]> icons) {
         if (total.signum() == 0) {
             return List.of();
         }
-        var result = new ArrayList<Allocation>();
-        stocks.stream().limit(4).forEach(stock -> result.add(new Allocation(
-                stock.ticker(), stock.name(), share(stock.marketValue(), total), icons.get(stock.ticker()))));
-        if (stocks.size() > 4) {
-            var remainder = sum(stocks.stream().skip(4).map(PortfolioWeeklyPositionResponse::marketValue));
-            result.add(new Allocation("OTROS", "Otras acciones", share(remainder, total), null));
-        }
-        return List.copyOf(result);
+        return stocks.stream().map(stock -> new Allocation(
+                stock.ticker(), stock.name(), share(stock.marketValue(), total), icons.get(stock.ticker()))).toList();
     }
 
     private List<PortfolioReportData.Movement> recentMovements(List<PortfolioOperation> operations, Map<String, byte[]> icons) {

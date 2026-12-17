@@ -72,6 +72,56 @@ class PortfolioPocketPerformanceTest {
     }
 
     @Test
+    void aClosedPocketRenewedIntoANewOneCountsTheChainOnce() {
+        var first = pocket("USD", "1000", "8", LocalDate.of(2026, 9, 3), 95);
+        first.close(OffsetDateTime.of(2026, 12, 7, 12, 0, 0, 0, ZoneOffset.UTC));
+        var second = pocket("USD", "890", "10", LocalDate.of(2026, 12, 10), 31);
+        var rows = PortfolioPocketPerformance.rows(
+                List.of(first, second), LocalDate.of(2026, 12, 31), date -> fx("4000"), "COP");
+
+        var group = PortfolioPocketPerformance.groups(rows).getFirst();
+
+        // La cadena vale hoy solo el tramo abierto, contra lo invertido al inicio de la cadena.
+        assertThat(group.invested()).isEqualByComparingTo(rows.getFirst().invested());
+        assertThat(group.value()).isEqualByComparingTo(rows.getLast().value());
+        assertThat(group.result()).isEqualByComparingTo(
+                rows.getLast().value().subtract(rows.getFirst().invested()));
+    }
+
+    @Test
+    void renewalFindsItsPredecessorEvenWithAnotherPocketInBetween() {
+        var first = pocket("USD", "1000", "8", LocalDate.of(2026, 1, 2), 170);
+        first.close(OffsetDateTime.of(2026, 6, 5, 12, 0, 0, 0, ZoneOffset.UTC));
+        var parallel = pocket("USD", "500", "10", LocalDate.of(2026, 3, 2), 200);
+        var renewal = pocket("USD", "520", "10", LocalDate.of(2026, 6, 6), 90);
+        var rows = PortfolioPocketPerformance.rows(
+                List.of(first, parallel, renewal), LocalDate.of(2026, 12, 31), date -> fx("4000"), "COP");
+
+        var group = PortfolioPocketPerformance.groups(rows).getFirst();
+
+        // El bolsillo paralelo (abierto en marzo) no es renovación del cerrado en junio:
+        // la cadena de A suma su primer invertido y el valor de su renovación, más los de B.
+        assertThat(group.invested()).isEqualByComparingTo(
+                rows.get(0).invested().add(rows.get(1).invested()));
+        assertThat(group.value()).isEqualByComparingTo(
+                rows.get(2).value().add(rows.get(1).value()));
+    }
+
+    @Test
+    void aPocketClosedAfterTheCutoffIsStillOpenAtCutoff() {
+        var pocket = pocket("USD", "1000", "10", LocalDate.of(2026, 11, 1), 90);
+        pocket.close(OffsetDateTime.of(2026, 12, 10, 12, 0, 0, 0, ZoneOffset.UTC));
+        var rows = PortfolioPocketPerformance.rows(
+                List.of(pocket), LocalDate.of(2026, 12, 5), date -> fx("4000"), "COP");
+
+        assertThat(rows).singleElement().satisfies(row -> {
+            assertThat(row.open()).isTrue();
+            assertThat(row.value()).isEqualByComparingTo(pocket.balanceAt(LocalDate.of(2026, 12, 5))
+                    .multiply(new BigDecimal("4000")).setScale(2, java.math.RoundingMode.HALF_UP));
+        });
+    }
+
+    @Test
     void aCopPocketHasNoCurrencyEffect() {
         var pocket = pocket("COP", "1000000", "10", MATURITY);
         var rows = PortfolioPocketPerformance.rows(List.of(pocket), MATURITY, date -> null, "COP");
