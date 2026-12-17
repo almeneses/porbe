@@ -67,7 +67,8 @@ public final class PortfolioPocketPerformance {
             Function<LocalDate, MarketPriceDaily> fxAtDate,
             String baseCurrency) {
         var inBase = pocket.getCurrency().equalsIgnoreCase(baseCurrency);
-        var closed = pocket.isClosed();
+        // Cerrado solo a partir de su fecha de cierre: en un corte anterior seguía abierto.
+        var closed = pocket.isClosed() && !date.isBefore(pocket.closedDate());
         var valuationDate = closed ? pocket.closedDate() : date;
         // Tasa USD/COP al abrir y a la fecha de valoración (la del cierre si ya cerró); en pesos vale 1.
         var openingFx = BigDecimal.ONE;
@@ -175,18 +176,30 @@ public final class PortfolioPocketPerformance {
         return List.copyOf(groups);
     }
 
-    /** Cadenas de renovación en orden de apertura: un tramo sigue al anterior cerrado, mismo nombre y moneda. */
+    /**
+     * Cadenas de renovación: un tramo continúa a un bolsillo cerrado del mismo nombre cuya
+     * fecha de cierre (su {@code endDate}) no es posterior a la apertura del nuevo tramo.
+     * Se busca entre todas las colas de cadena, no solo la última abierta.
+     */
     private static List<List<Row>> renewalChains(List<Row> items) {
         var sorted = items.stream().sorted(java.util.Comparator.comparing(Row::startDate)).toList();
         var chains = new java.util.ArrayList<List<Row>>();
         for (var row : sorted) {
-            var lastChain = chains.isEmpty() ? null : chains.getLast();
-            if (lastChain != null && isRenewal(lastChain.getLast(), row)) {
-                lastChain.add(row);
-            } else {
+            var predecessor = chains.stream()
+                    .map(List::getLast)
+                    .filter(tail -> isRenewal(tail, row))
+                    .max(java.util.Comparator.comparing(Row::endDate))
+                    .orElse(null);
+            if (predecessor == null) {
                 var chain = new java.util.ArrayList<Row>();
                 chain.add(row);
                 chains.add(chain);
+            } else {
+                chains.stream()
+                        .filter(chain -> chain.getLast() == predecessor)
+                        .findFirst()
+                        .orElseThrow()
+                        .add(row);
             }
         }
         return chains;
@@ -195,7 +208,7 @@ public final class PortfolioPocketPerformance {
     private static boolean isRenewal(Row previous, Row next) {
         return !previous.open()
                 && previous.name().equalsIgnoreCase(next.name())
-                && !next.startDate().isBefore(previous.startDate())
+                && !next.startDate().isBefore(previous.endDate())
                 && !next.startDate().isAfter(previous.endDate().plusDays(7));
     }
 

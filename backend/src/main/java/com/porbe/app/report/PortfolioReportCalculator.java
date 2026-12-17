@@ -159,7 +159,8 @@ public class PortfolioReportCalculator {
                 : sum(stocks.stream().map(PortfolioWeeklyPositionResponse::marketValue))
                         .add(pocketCurrentTotal).add(end.cashBalance());
         var stockAllocations = new ArrayList<>(assetAllocation(stocks, compositionTotal, icons));
-        var cashValue = end.cashBalance().add(usdAvailableValue(dollarPosition, pocketRows));
+        var cashValue = availableCash(end.cashBalance(), dollarPosition, pocketRows,
+                history.baseCurrency().toString());
         if (compositionTotal.signum() > 0 && cashValue.signum() > 0) {
             stockAllocations.add(new Allocation("CASH", "Efectivo", share(cashValue, compositionTotal), null));
         }
@@ -230,6 +231,21 @@ public class PortfolioReportCalculator {
                 .filter(PortfolioPocketPerformance.Row::open)
                 .map(PortfolioPocketPerformance.Row::value)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    /**
+     * Efectivo libre para la composición: el saldo en pesos menos los principales de bolsillos
+     * abiertos en la moneda base (ese principal sigue en el saldo de efectivo) más los dólares
+     * disponibles fuera de bolsillos.
+     */
+    static BigDecimal availableCash(BigDecimal cashBalance, PortfolioWeeklyPositionResponse dollarPosition,
+            List<PortfolioPocketPerformance.Row> pocketRows, String baseCurrency) {
+        var openBasePrincipals = pocketRows.stream()
+                .filter(row -> row.open() && baseCurrency.equalsIgnoreCase(row.currency()))
+                .map(row -> row.value().subtract(row.income()))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        return cashBalance.subtract(openBasePrincipals).max(BigDecimal.ZERO)
+                .add(usdAvailableValue(dollarPosition, pocketRows));
     }
 
     /**

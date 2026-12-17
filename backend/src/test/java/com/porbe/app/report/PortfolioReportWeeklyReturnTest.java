@@ -375,6 +375,23 @@ class PortfolioReportWeeklyReturnTest {
         assertThat(new PortfolioReportTemplateModel().percent(report.timeWeightedReturn())).isEqualTo("N/D");
     }
 
+    @Test
+    @DisplayName("El efectivo de la composición descuenta el principal COP comprometido en bolsillos abiertos")
+    void availableCashSubtractsOpenBaseCurrencyPrincipals() {
+        var openCop = new com.porbe.app.pocket.PortfolioPocketPerformance.Row(
+                "Ahorros", "COP", LocalDate.of(2026, 1, 2), LocalDate.of(2027, 1, 2),
+                new BigDecimal("1000000"), new BigDecimal("1000000"), new BigDecimal("1010000"),
+                new BigDecimal("10000"), new BigDecimal("10000"), new BigDecimal("0.01"),
+                new BigDecimal("0.01"), null, new BigDecimal("10000"), true);
+
+        assertThat(PortfolioReportCalculator.availableCash(
+                new BigDecimal("1500000"), null, List.of(openCop), "COP"))
+                .isEqualByComparingTo("500000");
+        assertThat(PortfolioReportCalculator.availableCash(
+                new BigDecimal("1000000"), null, List.of(openCop), "COP"))
+                .isEqualByComparingTo("0");
+    }
+
     private PortfolioReportData report(String from, String to) {
         var history = historyService();
         return new PortfolioReportCalculator(history, portfolioService, operationRepository, instrumentRepository,
