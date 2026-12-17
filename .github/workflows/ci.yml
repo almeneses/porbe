@@ -177,3 +177,74 @@ jobs:
               docker compose --env-file /opt/porbe/config/porbe.env \
                 -f compose.prod.yaml ps
             "
+
+  verificar-twr:
+    name: Verificar TWR en servidor
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      VPS_HOST: ${{ secrets.VPS_HOST }}
+      VPS_PORT: ${{ secrets.VPS_PORT }}
+      VPS_USER: ${{ secrets.VPS_USER }}
+    steps:
+      - name: Preparar conexión SSH
+        env:
+          VPS_SSH_PRIVATE_KEY: ${{ secrets.VPS_SSH_PRIVATE_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d "$HOME/.ssh"
+          printf '%s\n' "$VPS_SSH_PRIVATE_KEY" > "$HOME/.ssh/porbe_deploy"
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+          chmod 600 "$HOME/.ssh/porbe_deploy" "$HOME/.ssh/known_hosts"
+
+      - name: Consultar TWR real en el servidor
+        run: |
+          ssh -i "$HOME/.ssh/porbe_deploy" -p "$VPS_PORT" "$VPS_USER@$VPS_HOST" 'python3 -' <<'REMOTE'
+          import http.cookiejar, json, urllib.request
+          env = {}
+          for line in open('/opt/porbe/config/porbe.env'):
+              line = line.strip()
+              if line and not line.startswith('#') and '=' in line:
+                  k, v = line.split('=', 1)
+                  env[k.strip()] = v.strip().strip('"').strip("'")
+          base = f"http://127.0.0.1:{env['PORBE_WEB_PORT']}"
+          cj = http.cookiejar.CookieJar()
+          op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(cj))
+          csrf = json.load(op.open(base + '/api/auth/csrf'))
+          req = urllib.request.Request(
+              base + '/api/auth/login',
+              data=json.dumps({'username': env.get('APP_SECURITY_ADMIN_USERNAME', 'admin'),
+                               'password': env['APP_SECURITY_ADMIN_PASSWORD']}).encode(),
+              headers={'Content-Type': 'application/json', csrf['headerName']: csrf['token']},
+              method='POST')
+          print('login status:', op.open(req).status)
+          portfolios = json.load(op.open(base + '/api/portfolios'))
+          pid = portfolios[0]['id'] if isinstance(portfolios, list) else portfolios.get('id')
+          print('portfolioId:', pid)
+          d = json.load(op.open(base + f'/api/portfolio/history/weekly?portfolioId={pid}'))
+          print('totalMoneyWeightedReturn=', d.get('totalMoneyWeightedReturn'))
+          print('yearMoneyWeightedReturn=', d.get('yearMoneyWeightedReturn'))
+          print('annualizedMoneyWeightedReturn=', d.get('annualizedMoneyWeightedReturn'))
+          print('lastCompletedWeek=', d.get('lastCompletedWeek'), 'weekCount=', d.get('weekCount'))
+          weeks = d.get('weeks') or []
+          for w in weeks[-3:]:
+              print(w.get('weekEnding'), 'TWR=', w.get('timeWeightedReturn'),
+                    'annualized=', w.get('annualizedReturn'), 'periodReturn=', w.get('periodReturn'),
+                    'totalGain=', w.get('totalGain'), 'netContributions=', w.get('netContributions'),
+                    'portfolioValue=', w.get('portfolioValue'))
+          if weeks:
+              last = weeks[-1]
+              gain = last.get('totalGain') or 0
+              contrib = last.get('netContributions') or 0
+              print('gain/contributions=', (gain / contrib if contrib else None))
+              growth = 1.0
+              ok = True
+              for w in weeks:
+                  r = w.get('periodReturn')
+                  if r is None:
+                      ok = False
+                      break
+                  growth *= (1 + r)
+              print('TWR enlazando periodReturn=', (growth - 1 if ok else None))
+          REMOTE
