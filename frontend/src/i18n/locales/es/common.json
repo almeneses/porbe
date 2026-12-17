@@ -1,7 +1,8 @@
 {
   "app": {
     "name": "Porbe",
-    "tagline": "Tu portafolio, sin ruido"
+    "tagline": "Tu portafolio, sin ruido",
+    "loading": "Cargando…"
   },
   "auth": {
     "eyebrow": "Seguimiento de inversiones",
@@ -610,14 +611,6 @@
     "guidanceCancelled": "Indicación pendiente cancelada.",
     "guidanceLoadError": "No fue posible cargar la indicación.",
     "guidanceSaveError": "No fue posible guardar la indicación."
-  },
-  "placeholder": {
-    "eyebrow": "Próximo incremento",
-    "historico": "Histórico del portafolio",
-    "operaciones": "Operaciones",
-    "importar": "Importar portafolio",
-    "configuracion": "Configuración",
-    "body": "Esta sección ya hace parte de la navegación y será habilitada en el siguiente incremento correspondiente."
   },
   "pockets": {
     "eyebrow": "Ahorro",

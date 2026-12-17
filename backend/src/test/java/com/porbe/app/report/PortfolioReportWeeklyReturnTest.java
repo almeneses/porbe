@@ -92,7 +92,7 @@ class PortfolioReportWeeklyReturnTest {
                 portfolioService, operationRepository, instrumentRepository, priceRepository, org.mockito.Mockito.mock(PortfolioPocketRepository.class), CLOCK);
 
         assertThat(report("2026-01-05", "2026-01-09").gainsByAsset())
-                .extracting(PortfolioReportAssetValue::ticker)
+                .extracting(PortfolioReportData.AssetValue::ticker)
                 .containsExactly(expectedTickers.split("\\|"));
     }
 
@@ -372,7 +372,7 @@ class PortfolioReportWeeklyReturnTest {
         assertPerformance(report, "100000", "0.10");
         assertThat(report.timeWeightedReturn()).isNull();
         assertThat(report.valuationComplete()).isFalse();
-        assertThat(new PortfolioReportTemplateModelFactory().create(report).totalPerformance()).isEqualTo("N/D");
+        assertThat(new PortfolioReportTemplateModel().percent(report.timeWeightedReturn())).isEqualTo("N/D");
     }
 
     private PortfolioReportData report(String from, String to) {

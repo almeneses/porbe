@@ -1,12 +1,17 @@
 package com.porbe.app.market;
 
+import jakarta.persistence.QueryHint;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import org.hibernate.jpa.HibernateHints;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.QueryHints;
 
 /** Consultas de cobertura y precios diarios ordenados por fecha. */
 public interface MarketPriceDailyRepository extends JpaRepository<MarketPriceDaily, Long> {
@@ -54,14 +59,60 @@ public interface MarketPriceDailyRepository extends JpaRepository<MarketPriceDai
             LocalDate from,
             LocalDate to);
 
+    /**
+     * Serie completa para valorar el histórico. Las filas se cargan en solo lectura y sin
+     * vaciado automático previo: son miles por ticker y ninguna se modifica como entidad,
+     * así Hibernate no las revisa una a una antes de cada consulta ni al confirmar.
+     */
+    @QueryHints({
+            @QueryHint(name = HibernateHints.HINT_READ_ONLY, value = "true"),
+            @QueryHint(name = HibernateHints.HINT_FLUSH_MODE, value = "COMMIT")})
     List<MarketPriceDaily> findByInstrumentAndPriceDateLessThanEqualOrderByPriceDateAsc(
             MarketInstrument instrument,
             LocalDate to);
 
     Optional<MarketPriceDaily> findTopByInstrumentOrderByPriceDateDesc(MarketInstrument instrument);
 
+    /** Último cierre a la fecha; el resumen lo consulta por ticker, así que tampoco vacía la sesión antes. */
+    @QueryHints({
+            @QueryHint(name = HibernateHints.HINT_READ_ONLY, value = "true"),
+            @QueryHint(name = HibernateHints.HINT_FLUSH_MODE, value = "COMMIT")})
     Optional<MarketPriceDaily> findTopByInstrumentAndPriceDateLessThanEqualOrderByPriceDateDesc(
             MarketInstrument instrument, LocalDate cutoff);
 
     long countByInstrument(MarketInstrument instrument);
+
+    /** Cierres de varios instrumentos en una sola consulta, sin hidratar entidades. */
+    @Query("""
+            select new com.porbe.app.market.MarketPriceDailyRepository$PricePoint(
+                price.instrument.ticker, price.priceDate, price.close, price.finalClose, price.source)
+            from MarketPriceDaily price
+            where price.instrument in :instruments and price.priceDate <= :to
+            """)
+    List<PricePoint> findPricePoints(Collection<MarketInstrument> instruments, LocalDate to);
+
+    /** Cierres de los instrumentos en las fechas dadas; sirve para traer el último de cada uno. */
+    @Query("""
+            select new com.porbe.app.market.MarketPriceDailyRepository$PricePoint(
+                price.instrument.ticker, price.priceDate, price.close, price.finalClose, price.source)
+            from MarketPriceDaily price
+            where price.instrument in :instruments and price.priceDate in :dates
+            """)
+    List<PricePoint> findPricePointsOn(Collection<MarketInstrument> instruments, Collection<LocalDate> dates);
+
+    /** Último día y días guardados de cada instrumento, agregados en una sola consulta. */
+    @Query("""
+            select new com.porbe.app.market.MarketPriceDailyRepository$PriceCoverage(
+                price.instrument.ticker, max(price.priceDate), count(price))
+            from MarketPriceDaily price
+            where price.instrument in :instruments
+            group by price.instrument.ticker
+            """)
+    List<PriceCoverage> findCoverage(Collection<MarketInstrument> instruments);
+
+    record PricePoint(String ticker, LocalDate priceDate, BigDecimal close, Boolean finalClose, String source) {
+    }
+
+    record PriceCoverage(String ticker, LocalDate lastPriceDate, Long storedDays) {
+    }
 }

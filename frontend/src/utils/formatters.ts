@@ -1,10 +1,4 @@
 /** Formateadores compartidos para conservar la convención colombiana en la UI. */
-const copFormatter = new Intl.NumberFormat('es-CO', {
-  style: 'currency',
-  currency: 'COP',
-  maximumFractionDigits: 0,
-})
-
 const percentageFormatter = new Intl.NumberFormat('es-CO', {
   style: 'percent',
   minimumFractionDigits: 1,
@@ -35,7 +29,7 @@ const timeFormatter = new Intl.DateTimeFormat('es-CO', {
 })
 
 export function formatCop(value: number) {
-  return copFormatter.format(value)
+  return formatCurrency(value, 'COP')
 }
 
 export function formatPercentage(value: number | null | undefined) {
@@ -76,4 +70,26 @@ export function formatCurrency(value: number, currency: string) {
     currency,
     maximumFractionDigits: currency === 'COP' ? 0 : 2,
   }).format(value)
+}
+
+/** Importe en su moneda o guion cuando el backend no pudo calcularlo. */
+export function moneyOrDash(value: number | null, currency: string) {
+  return value == null ? '—' : formatCurrency(value, currency)
+}
+
+export function signedCurrency(value: number, currency: string) {
+  return `${value > 0 ? '+' : ''}${formatCurrency(value, currency)}`
+}
+
+/** Clase de color para ganancias y pérdidas; el cero y los vacíos quedan neutros. */
+export function gainClass(value: number | null) {
+  if (value == null || value === 0) return ''
+  return value > 0 ? 'positive' : 'negative'
+}
+
+/** Fecha de hoy en Bogotá como `AAAA-MM-DD`, el límite que aplica el backend a las fechas. */
+export function todayInBogota() {
+  return new Intl.DateTimeFormat('en-CA', {
+    year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'America/Bogota',
+  }).format(new Date())
 }

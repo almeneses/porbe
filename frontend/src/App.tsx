@@ -1,18 +1,34 @@
+import { lazy, useEffect } from 'react'
+import type { ComponentType } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { ProtectedRoute } from './auth/ProtectedRoute'
 import { AppShell } from './layout/AppShell'
 import { DashboardPage } from './pages/DashboardPage'
-import { HistoryPage } from './pages/HistoryPage'
 import { LoginPage } from './pages/LoginPage'
-import { ImportPage } from './pages/ImportPage'
-import { MarketDataPage } from './pages/MarketDataPage'
-import { OperationsPage } from './pages/OperationsPage'
-import { PocketsPage } from './pages/PocketsPage'
-import { ReportsPage } from './pages/ReportsPage'
-import { SettingsPage } from './pages/SettingsPage'
+
+const preloaders: Array<() => Promise<unknown>> = []
+
+/**
+ * El login y el resumen viajan en el paquete inicial; las demás pantallas van en chunks propios que se
+ * precargan tras el primer render. Como el router navega dentro de una transición, la pantalla anterior
+ * sigue visible hasta que la nueva está lista.
+ */
+function lazyPage<K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) {
+  preloaders.push(load)
+  return lazy(() => load().then((module) => ({ default: module[name] })))
+}
+
+const HistoryPage = lazyPage(() => import('./pages/HistoryPage'), 'HistoryPage')
+const OperationsPage = lazyPage(() => import('./pages/OperationsPage'), 'OperationsPage')
+const PocketsPage = lazyPage(() => import('./pages/PocketsPage'), 'PocketsPage')
+const ImportPage = lazyPage(() => import('./pages/ImportPage'), 'ImportPage')
+const MarketDataPage = lazyPage(() => import('./pages/MarketDataPage'), 'MarketDataPage')
+const ReportsPage = lazyPage(() => import('./pages/ReportsPage'), 'ReportsPage')
+const SettingsPage = lazyPage(() => import('./pages/SettingsPage'), 'SettingsPage')
 
 /** Define las rutas públicas y privadas que componen la aplicación. */
 export function App() {
+  useEffect(() => preloaders.forEach((load) => void load()), [])
   return (
     <Routes>
       <Route path="/iniciar-sesion" element={<LoginPage />} />

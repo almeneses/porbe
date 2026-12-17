@@ -1,4 +1,4 @@
-import { ApiRequestError, apiRequest } from '../auth/api'
+import { ApiRequestError, apiRequest, apiSend, queryString } from '../auth/api'
 
 /** Error de validación asociado a una fila o al archivo completo. */
 export interface ImportRowError {
@@ -15,32 +15,6 @@ export interface PortfolioImportResult {
   importId: number | null
   message: string
   errors: ImportRowError[]
-}
-
-/** Operación persistida que conforma el libro de movimientos del portafolio. */
-export interface PortfolioOperation {
-  id: number
-  date: string
-  type: OperationTypeCode
-  ticker: string | null
-  name: string | null
-  quantity: number | null
-  unitPrice: number | null
-  commission: number
-  totalAmount: number
-  cashImpact: number
-  notes: string | null
-  currency?: 'COP' | 'USD'
-  importBatchId: number
-  sourceType: 'IMPORT' | 'MANUAL'
-  sourceFilename: string
-  importedBy: string
-  importedAt: string
-  createdAt: string
-  updatedAt: string
-  updatedBy: string
-  quantityAfter: number | null
-  consistencyIssue: string | null
 }
 
 /** Colección de operaciones y su conteo total. */
@@ -64,6 +38,22 @@ export interface OperationInput {
   totalAmount: number
   notes: string | null
   currency?: 'COP' | 'USD'
+}
+
+/** Operación persistida que conforma el libro de movimientos del portafolio. */
+export interface PortfolioOperation extends OperationInput {
+  id: number
+  cashImpact: number
+  importBatchId: number
+  sourceType: 'IMPORT' | 'MANUAL'
+  sourceFilename: string
+  importedBy: string
+  importedAt: string
+  createdAt: string
+  updatedAt: string
+  updatedBy: string
+  quantityAfter: number | null
+  consistencyIssue: string | null
 }
 
 /** Filtros compartidos por la consulta y la exportación del libro. */
@@ -103,30 +93,34 @@ export interface OperationValidationPayload {
   errors: Array<{ field: keyof OperationInput; message: string }>
 }
 
-/** Posición acumulada y valorada para un ticker del portafolio. */
-export interface PortfolioPosition {
+/** Campos comunes de una posición, sea actual o reconstruida al cierre de una semana. */
+interface PositionBase {
   ticker: string
   name: string | null
   currency: string
   sector: string
   quantity: number
-  averageCost: number | null
-  costBasis: number | null
-  totalPurchases: number
-  lastPrice: number | null
   priceDate: string | null
   provisionalPrice: boolean
   marketValue: number | null
-  allocationRate: number | null
-  realizedGain: number | null
-  unrealizedGain: number | null
+  costBasis: number | null
   dividends: number
   totalGain: number | null
-  returnRate: number | null
-  closed: boolean
   valued: boolean
   calculationComplete: boolean
   foreignCurrency: boolean
+}
+
+/** Posición acumulada y valorada para un ticker del portafolio. */
+export interface PortfolioPosition extends PositionBase {
+  averageCost: number | null
+  totalPurchases: number
+  lastPrice: number | null
+  allocationRate: number | null
+  realizedGain: number | null
+  unrealizedGain: number | null
+  returnRate: number | null
+  closed: boolean
 }
 
 /** Advertencia de consistencia detectada durante el cálculo de posiciones. */
@@ -136,19 +130,13 @@ export interface PortfolioValuationIssue {
   message: string
 }
 
-/** Resumen agregado de efectivo, posiciones y rendimiento actual. */
-export interface PortfolioSummary {
-  calculatedAt: string
-  valuationDate: string | null
-  baseCurrency: string
-  operationCount: number
-  openPositionCount: number
+/** Cifras de valoración compartidas por el resumen actual y cada cierre semanal. */
+interface ValuationTotals {
   marketValue: number
-  costBasis: number
-  cashBalance: number
-  portfolioValue: number
   netContributions: number
   dividends: number
+  cashBalance: number
+  portfolioValue: number
   realizedGain: number
   unrealizedGain: number
   totalGain: number
@@ -156,6 +144,16 @@ export interface PortfolioSummary {
   valuationComplete: boolean
   unpricedPositions: number
   foreignCurrencyPositions: number
+}
+
+/** Resumen agregado de efectivo, posiciones y rendimiento actual. */
+export interface PortfolioSummary extends ValuationTotals {
+  calculatedAt: string
+  valuationDate: string | null
+  baseCurrency: string
+  operationCount: number
+  openPositionCount: number
+  costBasis: number
   positions: PortfolioPosition[]
   issues: PortfolioValuationIssue[]
   pocketYield?: number
@@ -163,46 +161,20 @@ export interface PortfolioSummary {
 }
 
 /** Posición de un ticker reconstruida al cierre de una semana. */
-export interface PortfolioWeeklyPosition {
-  ticker: string
-  name: string | null
-  currency: string
-  sector: string
-  quantity: number
+export interface PortfolioWeeklyPosition extends PositionBase {
   closePrice: number | null
-  priceDate: string | null
-  provisionalPrice: boolean
-  marketValue: number | null
-  costBasis: number | null
-  dividends: number
-  totalGain: number | null
-  valued: boolean
-  calculationComplete: boolean
-  foreignCurrency: boolean
 }
 
 /** Punto semanal consolidado junto con su detalle por activo. */
-export interface PortfolioWeeklySnapshot {
+export interface PortfolioWeeklySnapshot extends ValuationTotals {
   weekEnding: string
-  marketValue: number
   investedCapital: number
-  netContributions: number
-  dividends: number
-  cashBalance: number
-  portfolioValue: number
-  realizedGain: number
-  unrealizedGain: number
-  totalGain: number
-  returnRate: number
   externalCashFlow: number
   periodReturn: number | null
   timeWeightedReturn: number | null
   annualizedReturn: number | null
   nominalVariation: number | null
   percentageVariation: number | null
-  valuationComplete: boolean
-  unpricedPositions: number
-  foreignCurrencyPositions: number
   inconsistentPositions: number
   positions: PortfolioWeeklyPosition[]
 }
@@ -237,17 +209,8 @@ export function isOperationValidationPayload(value: unknown): value is Operation
 }
 
 function operationQuery(portfolioId: number, filters: OperationFilters = {}) {
-  const params = new URLSearchParams()
-  params.set('portfolioId', String(portfolioId))
-  if (filters.from) params.set('from', filters.from)
-  if (filters.to) params.set('to', filters.to)
-  if (filters.ticker) params.set('ticker', filters.ticker)
-  if (filters.type) params.set('type', filters.type)
-  if (filters.sourceType) params.set('sourceType', filters.sourceType)
-  if (filters.importBatchId !== '' && filters.importBatchId != null) {
-    params.set('importBatchId', String(filters.importBatchId))
-  }
-  return params.size > 0 ? `?${params.toString()}` : ''
+  const { from, to, ticker, type, sourceType, importBatchId } = filters
+  return queryString({ portfolioId, from, to, ticker, type, sourceType, importBatchId })
 }
 
 /** Cliente de importaciones y consultas del libro de operaciones. */
@@ -257,10 +220,7 @@ export const portfolioApi = {
     const formData = new FormData()
     formData.append('file', file)
     try {
-      return await apiRequest<PortfolioImportResult>(`/api/portfolio-import?portfolioId=${portfolioId}`, {
-        method: 'POST',
-        body: formData,
-      })
+      return await apiSend<PortfolioImportResult>('POST', `/api/portfolio-import?portfolioId=${portfolioId}`, formData)
     } catch (error) {
       if (error instanceof ApiRequestError && isImportResult(error.payload)) {
         return error.payload
@@ -270,27 +230,15 @@ export const portfolioApi = {
   },
   operations: (portfolioId: number, filters: OperationFilters = {}) =>
     apiRequest<OperationsResponse>(`/api/operations${operationQuery(portfolioId, filters)}`),
-  createOperation: (portfolioId: number, operation: OperationInput) => apiRequest<PortfolioOperation>(`/api/operations?portfolioId=${portfolioId}`, {
-    method: 'POST',
-    body: JSON.stringify(operation),
-  }),
+  createOperation: (portfolioId: number, operation: OperationInput) =>
+    apiSend<PortfolioOperation>('POST', `/api/operations?portfolioId=${portfolioId}`, operation),
   updateOperation: (portfolioId: number, id: number, operation: OperationInput) =>
-    apiRequest<PortfolioOperation>(`/api/operations/${id}?portfolioId=${portfolioId}`, {
-      method: 'PUT',
-      body: JSON.stringify(operation),
-    }),
-  deleteOperation: (portfolioId: number, id: number) => apiRequest<void>(`/api/operations/${id}?portfolioId=${portfolioId}`, { method: 'DELETE' }),
+    apiSend<PortfolioOperation>('PUT', `/api/operations/${id}?portfolioId=${portfolioId}`, operation),
+  deleteOperation: (portfolioId: number, id: number) => apiSend<void>('DELETE', `/api/operations/${id}?portfolioId=${portfolioId}`),
   operationBatches: (portfolioId: number) => apiRequest<OperationBatch[]>(`/api/operation-batches?portfolioId=${portfolioId}`),
-  revertOperationBatch: (portfolioId: number, id: number) => apiRequest<void>(`/api/operation-batches/${id}?portfolioId=${portfolioId}`, { method: 'DELETE' }),
+  revertOperationBatch: (portfolioId: number, id: number) => apiSend<void>('DELETE', `/api/operation-batches/${id}?portfolioId=${portfolioId}`),
   operationAudit: (portfolioId: number) => apiRequest<OperationAuditEntry[]>(`/api/operation-audit?portfolioId=${portfolioId}`),
   operationExportUrl: (portfolioId: number, filters: OperationFilters = {}) => `/api/operations/export${operationQuery(portfolioId, filters)}`,
   summary: (portfolioId: number) => apiRequest<PortfolioSummary>(`/api/portfolio/summary?portfolioId=${portfolioId}`),
-  weeklyHistory: (portfolioId: number, from?: string, to?: string) => {
-    const params = new URLSearchParams()
-    params.set('portfolioId', String(portfolioId))
-    if (from) params.set('from', from)
-    if (to) params.set('to', to)
-    const query = params.size > 0 ? `?${params.toString()}` : ''
-    return apiRequest<PortfolioHistory>(`/api/portfolio/history/weekly${query}`)
-  },
+  weeklyHistory: (portfolioId: number) => apiRequest<PortfolioHistory>(`/api/portfolio/history/weekly?portfolioId=${portfolioId}`),
 }

@@ -20,6 +20,8 @@ public class PortfolioReportDelivery {
     public static final String PENDING = "PENDING";
     public static final String SENT = "SENT";
     public static final String FAILED = "FAILED";
+    /** Un PENDING más viejo que este arriendo se considera interrumpido y se puede reintentar. */
+    private static final Duration LEASE = Duration.ofMinutes(5);
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -54,10 +56,7 @@ public class PortfolioReportDelivery {
         this.report = report;
         this.phoneNumber = recipient.getPhoneNumber();
         this.recipientName = recipient.getName();
-        this.status = PENDING;
-        this.message = "Enviando el informe por WhatsApp Web…";
-        this.attemptedAt = now;
-        this.updatedAt = now;
+        markPending(now);
     }
 
     /** Reclama el destinatario; solo se llama cuando no hay un envío vigente. */
@@ -91,17 +90,13 @@ public class PortfolioReportDelivery {
         this.updatedAt = now;
     }
 
-    /** Un PENDING más viejo que el arriendo se considera interrumpido y se puede reintentar. */
-    boolean isStale(OffsetDateTime now, Duration lease) {
-        return PENDING.equals(status) && attemptedAt.isBefore(now.minus(lease));
+    /** Envío en curso de otra petición: PENDING dentro del arriendo. */
+    boolean isInFlight(OffsetDateTime now) {
+        return PENDING.equals(status) && !attemptedAt.isBefore(now.minus(LEASE));
     }
 
     boolean isSent() {
         return SENT.equals(status);
-    }
-
-    boolean isPending() {
-        return PENDING.equals(status);
     }
 
     private String shorten(String value, int limit) {
@@ -116,23 +111,11 @@ public class PortfolioReportDelivery {
         return phoneNumber;
     }
 
-    public String getRecipientName() {
-        return recipientName;
-    }
-
     public String getStatus() {
         return status;
     }
 
     public String getMessage() {
         return message;
-    }
-
-    public OffsetDateTime getAttemptedAt() {
-        return attemptedAt;
-    }
-
-    public OffsetDateTime getUpdatedAt() {
-        return updatedAt;
     }
 }

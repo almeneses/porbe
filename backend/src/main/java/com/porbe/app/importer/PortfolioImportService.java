@@ -1,8 +1,11 @@
 package com.porbe.app.importer;
 
-import com.porbe.app.operation.OperationType;
+import com.porbe.app.auth.ApiException;
+import com.porbe.app.importer.PortfolioImportResult.ImportRowError;
 import com.porbe.app.operation.OperationData;
+import com.porbe.app.operation.OperationRequest;
 import com.porbe.app.operation.OperationRules;
+import com.porbe.app.operation.OperationType;
 import com.porbe.app.operation.PortfolioOperation;
 import com.porbe.app.operation.PortfolioOperationRepository;
 import com.porbe.app.portfolio.PortfolioService;
@@ -18,12 +21,13 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.time.format.ResolverStyle;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HexFormat;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.DataFormatter;
@@ -35,12 +39,13 @@ import org.apache.poi.ss.usermodel.WorkbookFactory;
 import org.apache.poi.ss.util.NumberToTextConverter;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
-@Service
 /** Valida un Excel de movimientos y persiste el lote de forma atómica. */
+@Service
 public class PortfolioImportService {
 
     private static final String OPERATIONS_SHEET = "Operaciones";
@@ -82,23 +87,22 @@ public class PortfolioImportService {
         this.maxRows = maxRows;
     }
 
-    @Transactional
     /**
      * Rechaza duplicados y valida todo el libro antes de guardar el lote y sus
      * operaciones, de modo que nunca queden importaciones parciales.
      */
+    @Transactional
     public PortfolioImportResult importWorkbook(Long portfolioId, MultipartFile file, String username) {
         var bytes = readAndValidateFile(file);
         var fileHash = sha256(bytes);
         var portfolio = portfolioService.getPortfolio(portfolioId);
         if (importBatchRepository.existsByPortfolioAndFileHash(portfolio, fileHash)) {
-            throw new DuplicateImportException();
+            throw duplicateImport();
         }
 
         var parsed = parseWorkbook(bytes);
         if (!parsed.errors().isEmpty()) {
-            throw new PortfolioImportValidationException(
-                    PortfolioImportResult.rejected(parsed.totalRows(), parsed.errors()));
+            throw rejected(PortfolioImportResult.rejected(parsed.totalRows(), parsed.errors()));
         }
 
         ImportBatch batch;
@@ -111,42 +115,31 @@ public class PortfolioImportService {
                     username));
         } catch (DataIntegrityViolationException exception) {
             // Otra petición con el mismo archivo ganó la carrera del índice único.
-            throw new DuplicateImportException();
+            throw duplicateImport();
         }
+        operationRepository.saveAll(parsed.operations().stream()
+                .map(item -> PortfolioOperation.from(portfolio, batch, item))
+                .toList());
+        return PortfolioImportResult.completed(parsed.operations().size(), batch.getId());
+    }
 
-        var operations = parsed.operations().stream()
-                .map(item -> {
-                    var operation = new PortfolioOperation(
-                        portfolio,
-                        batch,
-                        item.date(),
-                        item.type(),
-                        item.ticker(),
-                        item.name(),
-                        item.quantity(),
-                        item.unitPrice(),
-                        item.commission(),
-                        item.totalAmount(),
-                        item.notes());
-                    operation.setCurrency(item.currency());
-                    return operation;
-                })
-                .toList();
-        operationRepository.saveAll(operations);
+    private static ApiException duplicateImport() {
+        return new ApiException(HttpStatus.CONFLICT, "ARCHIVO_DUPLICADO", "Este archivo ya fue importado anteriormente.");
+    }
 
-        return PortfolioImportResult.completed(operations.size(), batch.getId());
+    /** La respuesta 422 lleva el resultado completo para mostrar los errores por fila. */
+    private static ApiException rejected(PortfolioImportResult result) {
+        return new ApiException(HttpStatus.UNPROCESSABLE_CONTENT, result.message(), result);
     }
 
     private byte[] readAndValidateFile(MultipartFile file) {
-        var errors = new ArrayList<ImportRowError>();
         if (file == null || file.isEmpty()) {
-            errors.add(new ImportRowError(null, "archivo", "Selecciona un archivo .xlsx con operaciones."));
-            throw new PortfolioImportValidationException(PortfolioImportResult.rejected(0, errors));
+            throw rejected(PortfolioImportResult.rejected(0, List.of(
+                    new ImportRowError(null, "archivo", "Selecciona un archivo .xlsx con operaciones."))));
         }
-        var filename = safeFilename(file.getOriginalFilename());
-        if (!filename.toLowerCase(Locale.ROOT).endsWith(".xlsx")) {
-            errors.add(new ImportRowError(null, "archivo", "El archivo debe estar guardado en formato .xlsx."));
-            throw new PortfolioImportValidationException(PortfolioImportResult.rejected(0, errors));
+        if (!safeFilename(file.getOriginalFilename()).toLowerCase(Locale.ROOT).endsWith(".xlsx")) {
+            throw rejected(PortfolioImportResult.rejected(0, List.of(
+                    new ImportRowError(null, "archivo", "El archivo debe estar guardado en formato .xlsx."))));
         }
         try {
             return file.getBytes();
@@ -206,7 +199,7 @@ public class PortfolioImportService {
     }
 
     private Map<String, Integer> readHeaders(Sheet sheet, List<ImportRowError> errors) {
-        var columns = new LinkedHashMap<String, Integer>();
+        var columns = new HashMap<String, Integer>();
         var header = sheet.getRow(0);
         if (header == null) {
             errors.add(new ImportRowError(1, "encabezados", "No se encontraron los encabezados de la plantilla."));
@@ -228,7 +221,10 @@ public class PortfolioImportService {
         return columns;
     }
 
-    /** Normaliza una fila y solo construye la operación cuando todos sus campos son válidos. */
+    /**
+     * Normaliza una fila con las mismas reglas del formulario manual y solo devuelve
+     * la operación cuando todos sus campos son válidos.
+     */
     private OperationData parseRow(
             Row row,
             int rowNumber,
@@ -238,79 +234,37 @@ public class PortfolioImportService {
         var initialErrors = errors.size();
         var date = readDate(cell(row, columns, "fecha"), evaluator, rowNumber, errors);
         var operationText = readText(cell(row, columns, "operacion"), evaluator);
-        var type = OperationType.fromSpreadsheet(operationText).orElse(null);
-        if (type == null) {
+        if (OperationType.fromSpreadsheet(operationText).isEmpty()) {
             errors.add(new ImportRowError(
                     rowNumber,
                     "operación",
                     "Use compra, venta, dividendo, depósito, retiro, compra USD o venta USD."));
         }
-
-        var ticker = uppercaseOrNull(readText(cell(row, columns, "ticker"), evaluator));
-        var name = nullIfBlank(readText(cell(row, columns, "nombre"), evaluator));
-        var quantity = readDecimal(cell(row, columns, "cantidad"), evaluator, rowNumber, "cantidad", false, errors);
-        var unitPrice = readDecimal(cell(row, columns, "precio unitario"), evaluator, rowNumber, "precio unitario", false, errors);
-        var commission = readDecimal(cell(row, columns, "comision"), evaluator, rowNumber, "comisión", true, errors);
-        var totalAmount = readDecimal(
-                cell(row, columns, "total del movimiento"),
-                evaluator,
-                rowNumber,
-                "total del movimiento",
-                false,
-                errors);
-        var notes = nullIfBlank(readText(cell(row, columns, "notas"), evaluator));
-        var currency = uppercaseOrNull(readText(cell(row, columns, "moneda"), evaluator));
-        if (currency == null) currency = "COP";
-
-        if (commission == null) {
-            commission = BigDecimal.ZERO;
-        }
-
-        appendRuleErrors(
-                rowNumber,
-                new OperationData(
-                        date,
-                        type,
-                        ticker,
-                        name,
-                        quantity,
-                        unitPrice,
-                        commission,
-                        totalAmount,
-                        notes, currency),
-                errors,
-                initialErrors);
-
-        if (errors.size() > initialErrors) {
-            return null;
-        }
-        return new OperationData(
+        // Los argumentos se evalúan en orden, así los errores conservan el orden de las columnas.
+        var data = operationRules.normalize(new OperationRequest(
                 date,
-                type,
-                ticker,
-                name,
-                quantity,
-                unitPrice,
-                commission,
-                totalAmount,
-                notes, currency);
-    }
+                operationText,
+                readText(cell(row, columns, "ticker"), evaluator),
+                readText(cell(row, columns, "nombre"), evaluator),
+                readDecimal(cell(row, columns, "cantidad"), evaluator, rowNumber, "cantidad", false, errors),
+                readDecimal(cell(row, columns, "precio unitario"), evaluator, rowNumber, "precio unitario", false, errors),
+                readDecimal(cell(row, columns, "comision"), evaluator, rowNumber, "comisión", true, errors),
+                readDecimal(cell(row, columns, "total del movimiento"), evaluator, rowNumber, "total del movimiento",
+                        false, errors),
+                readText(cell(row, columns, "notas"), evaluator),
+                readText(cell(row, columns, "moneda"), evaluator)));
 
-    /** Adapta los errores compartidos a los nombres de columna usados por Excel. */
-    private void appendRuleErrors(
-            int rowNumber,
-            OperationData data,
-            List<ImportRowError> errors,
-            int initialErrors) {
+        // Adapta los errores compartidos a los nombres de columna usados por Excel, uno por campo.
         var reportedFields = errors.subList(initialErrors, errors.size()).stream()
                 .map(ImportRowError::field)
-                .collect(java.util.stream.Collectors.toSet());
+                .collect(Collectors.toSet());
         operationRules.validate(data).forEach(error -> {
             var field = importField(error.field());
             if (reportedFields.add(field)) {
                 errors.add(new ImportRowError(rowNumber, field, error.message()));
             }
         });
+        return errors.size() > initialErrors ? null : data;
     }
 
     private String importField(String field) {
@@ -365,30 +319,13 @@ public class PortfolioImportService {
             String field,
             boolean blankAsZero,
             List<ImportRowError> errors) {
-        if (cell == null || cell.getCellType() == CellType.BLANK) {
-            return blankAsZero ? BigDecimal.ZERO : null;
-        }
         try {
-            if (cell.getCellType() == CellType.NUMERIC) {
-                return new BigDecimal(NumberToTextConverter.toText(cell.getNumericCellValue()));
-            }
-            if (cell.getCellType() == CellType.FORMULA) {
-                var evaluated = evaluator.evaluate(cell);
-                if (evaluated == null || evaluated.getCellType() == CellType.BLANK) {
-                    return blankAsZero ? BigDecimal.ZERO : null;
-                }
-                if (evaluated.getCellType() == CellType.NUMERIC) {
-                    return new BigDecimal(NumberToTextConverter.toText(evaluated.getNumberValue()));
-                }
-                if (evaluated.getCellType() == CellType.STRING) {
-                    return new BigDecimal(evaluated.getStringValue().trim());
-                }
-            }
             var text = readText(cell, evaluator);
-            if (text == null || text.isBlank()) {
+            // Una fórmula que devuelve texto vacío no es una celda vacía: se reporta como número inválido.
+            if (text == null || (text.isBlank() && cell.getCellType() != CellType.FORMULA)) {
                 return blankAsZero ? BigDecimal.ZERO : null;
             }
-            return new BigDecimal(text.trim());
+            return new BigDecimal(text);
         } catch (RuntimeException exception) {
             errors.add(new ImportRowError(
                     rowNumber,
@@ -458,18 +395,6 @@ public class PortfolioImportService {
             case "comision" -> "comisión";
             default -> normalized;
         };
-    }
-
-    private String uppercaseOrNull(String value) {
-        var clean = nullIfBlank(value);
-        return clean == null ? null : clean.toUpperCase(Locale.ROOT);
-    }
-
-    private String nullIfBlank(String value) {
-        if (value == null || value.isBlank()) {
-            return null;
-        }
-        return value.trim();
     }
 
     private String safeFilename(String filename) {

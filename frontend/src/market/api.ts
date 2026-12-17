@@ -1,4 +1,4 @@
-import { apiRequest } from '../auth/api'
+import { apiRequest, apiSend } from '../auth/api'
 
 /** Estado consolidado de precios para un activo del portafolio. */
 export interface MarketTickerStatus {
@@ -84,29 +84,22 @@ export interface MarketWeeklyCloses {
   tickers: MarketTickerWeeklyCloses[]
 }
 
+const tickerPath = (ticker: string) => `/api/market-data/${encodeURIComponent(ticker)}`
+
 /** Cliente de los endpoints de consulta y sincronización de mercado. */
 export const marketDataApi = {
   status: (portfolioId: number) => apiRequest<MarketDataStatus>(`/api/market-data?portfolioId=${portfolioId}`),
-  sync: (portfolioId: number) => apiRequest<MarketDataSyncResult>(`/api/market-data/sync?portfolioId=${portfolioId}`, { method: 'POST' }),
+  sync: (portfolioId: number) => apiSend<MarketDataSyncResult>('POST', `/api/market-data/sync?portfolioId=${portfolioId}`),
   weeklyCloses: (portfolioId: number) => apiRequest<MarketWeeklyCloses>(`/api/market-data/weekly-closes?portfolioId=${portfolioId}`),
   schedule: () => apiRequest<MarketDataSchedule>('/api/market-data/schedule'),
   updateSchedule: (schedule: Pick<MarketDataSchedule, 'enabled' | 'dayOfWeek' | 'runTime'>) =>
-    apiRequest<MarketDataSchedule>('/api/market-data/schedule', {
-      method: 'PUT',
-      body: JSON.stringify(schedule),
-    }),
-  updateSector: (ticker: string, sector: string) => apiRequest<{ ticker: string; sector: string }>(
-    `/api/market-data/${encodeURIComponent(ticker)}/sector`,
-    { method: 'PUT', body: JSON.stringify({ sector }) },
-  ),
+    apiSend<MarketDataSchedule>('PUT', '/api/market-data/schedule', schedule),
+  updateSector: (ticker: string, sector: string) => apiSend<{ ticker: string; sector: string }>('PUT', `${tickerPath(ticker)}/sector`, { sector }),
   updateIcon: (ticker: string, file: File) => {
     const formData = new FormData()
     formData.append('file', file)
-    return apiRequest<{ ticker: string; hasIcon: boolean; updatedAt: string }>(
-      `/api/market-data/${encodeURIComponent(ticker)}/icon`,
-      { method: 'PUT', body: formData },
-    )
+    return apiSend<{ ticker: string; hasIcon: boolean; updatedAt: string }>('PUT', `${tickerPath(ticker)}/icon`, formData)
   },
-  removeIcon: (ticker: string) => apiRequest<void>(`/api/market-data/${encodeURIComponent(ticker)}/icon`, { method: 'DELETE' }),
-  iconUrl: (ticker: string) => `/api/market-data/${encodeURIComponent(ticker)}/icon`,
+  removeIcon: (ticker: string) => apiSend<void>('DELETE', `${tickerPath(ticker)}/icon`),
+  iconUrl: (ticker: string) => `${tickerPath(ticker)}/icon`,
 }

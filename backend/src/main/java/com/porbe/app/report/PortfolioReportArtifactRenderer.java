@@ -7,6 +7,7 @@ import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
 import com.microsoft.playwright.PlaywrightException;
 import com.microsoft.playwright.options.Media;
+import com.microsoft.playwright.options.WaitForSelectorState;
 import com.microsoft.playwright.options.WaitUntilState;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -39,21 +40,11 @@ public class PortfolioReportArtifactRenderer {
     }
 
     /**
-     * Abre el documento procesado en una página aislada y obtiene ambos formatos del
-     * mismo árbol HTML. El alto del PDF se adapta al contenido real de la plantilla.
+     * Abre el documento procesado (con el comentario opcional) en una página aislada y obtiene
+     * ambos formatos del mismo árbol HTML. El alto del PDF se adapta al contenido real de la plantilla.
      */
-    public PortfolioReportArtifacts render(PortfolioReportData data) {
-        return renderHtml(htmlRenderer.render(data));
-    }
-
-    /** Genera una vista previa con un comentario opcional sin guardarla en el historial. */
-    public PortfolioReportArtifacts render(
-            PortfolioReportData data,
-            PortfolioReportTemplateModel.Note note) {
-        return renderHtml(htmlRenderer.render(data, note));
-    }
-
-    private PortfolioReportArtifacts renderHtml(String html) {
+    public Artifacts render(PortfolioReportData data, PortfolioReportTemplateModel.Note note) {
+        var html = htmlRenderer.render(data, note);
         try (var playwright = Playwright.create();
              var browser = playwright.chromium().launch(launchOptions())) {
             var page = browser.newPage(new Browser.NewPageOptions()
@@ -63,8 +54,7 @@ public class PortfolioReportArtifactRenderer {
             page.evaluate("() => document.fonts.ready");
 
             var report = page.locator("#portfolio-report");
-            report.waitFor(new Locator.WaitForOptions().setState(
-                    com.microsoft.playwright.options.WaitForSelectorState.VISIBLE));
+            report.waitFor(new Locator.WaitForOptions().setState(WaitForSelectorState.VISIBLE));
             var bounds = report.boundingBox();
             if (bounds == null || bounds.height <= 0) {
                 throw new IllegalStateException("La plantilla HTML del informe no produjo contenido visible.");
@@ -77,7 +67,7 @@ public class PortfolioReportArtifactRenderer {
                     .setPreferCSSPageSize(true)
                     .setPrintBackground(true)
                     .setTagged(true));
-            return new PortfolioReportArtifacts(image, pdf);
+            return new Artifacts(image, pdf);
         } catch (PlaywrightException exception) {
             throw new IllegalStateException(
                     "No fue posible abrir Chromium para renderizar el informe HTML.", exception);
@@ -86,14 +76,10 @@ public class PortfolioReportArtifactRenderer {
 
     /** Usa una ruta explícita en desarrollo y el Chromium incluido por Playwright en Docker. */
     private BrowserType.LaunchOptions launchOptions() {
-        var options = new BrowserType.LaunchOptions()
+        return new BrowserType.LaunchOptions()
                 .setHeadless(true)
-                .setChromiumSandbox(false);
-        var executable = browserExecutable();
-        if (executable != null) {
-            options.setExecutablePath(executable);
-        }
-        return options;
+                .setChromiumSandbox(false)
+                .setExecutablePath(browserExecutable());
     }
 
     private Path browserExecutable() {
@@ -110,5 +96,9 @@ public class PortfolioReportArtifactRenderer {
             return null;
         }
         return LOCAL_BROWSER_CANDIDATES.stream().filter(Files::isExecutable).findFirst().orElse(null);
+    }
+
+    /** Archivos resultantes de una única composición gráfica. */
+    public record Artifacts(byte[] image, byte[] pdf) {
     }
 }

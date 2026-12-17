@@ -53,10 +53,12 @@ public class WhatsAppRecipient {
         this.updatedBy = updatedBy;
     }
 
+    WhatsAppRecipientService.Response toResponse() {
+        return new WhatsAppRecipientService.Response(id, name, phoneNumber, enabled, updatedBy, updatedAt);
+    }
+
     public Long getId() { return id; }
     public String getName() { return name; }
     public String getPhoneNumber() { return phoneNumber; }
     public boolean isEnabled() { return enabled; }
-    public String getUpdatedBy() { return updatedBy; }
-    public OffsetDateTime getUpdatedAt() { return updatedAt; }
 }

@@ -12,12 +12,13 @@ import {
   Save,
   Trash2,
 } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { ApiRequestError } from '../auth/api'
+import { ErrorState, LoadingState, PageHeading } from '../components/ui'
+import { useAction, useResource } from '../hooks'
 import { marketDataApi } from '../market/api'
-import type { MarketDataStatus, MarketDataSyncResult, MarketTickerStatus } from '../market/api'
+import type { MarketDataSyncResult, MarketTickerStatus } from '../market/api'
 import { formatCurrency, formatDate, formatDateTime } from '../utils/formatters'
 import { usePortfolio } from '../portfolio/PortfolioProvider'
 import { TickerIcon } from '../components/TickerIcon'
@@ -30,63 +31,30 @@ function sourceName(source: string) {
 export function MarketDataPage() {
   const { t } = useTranslation()
   const { activePortfolio } = usePortfolio()
-  const [status, setStatus] = useState<MarketDataStatus | null>(null)
+  const { data: status, error, setError, reload } = useResource(() => marketDataApi.status(activePortfolio.id), [activePortfolio.id], t('market.loadError'), { mode: 'reload' })
   const [syncResult, setSyncResult] = useState<MarketDataSyncResult | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [syncing, setSyncing] = useState(false)
-
-  const loadStatus = useCallback(async () => {
-    try {
-      setStatus(await marketDataApi.status(activePortfolio.id))
-      setError(null)
-    } catch (requestError) {
-      setError(requestError instanceof ApiRequestError ? requestError.message : t('market.loadError'))
-    }
-  }, [activePortfolio.id, t])
-
-  useEffect(() => {
-    void loadStatus()
-  }, [loadStatus])
+  const sync = useAction(setError)
 
   // Recarga el estado después de sincronizar para reflejar lo persistido.
-  async function syncPrices() {
-    setSyncing(true)
-    setError(null)
+  const syncPrices = () => sync.run(async () => {
     setSyncResult(null)
-    try {
-      const result = await marketDataApi.sync(activePortfolio.id)
-      setSyncResult(result)
-      await loadStatus()
-    } catch (requestError) {
-      setError(requestError instanceof ApiRequestError ? requestError.message : t('market.syncError'))
-    } finally {
-      setSyncing(false)
-    }
-  }
+    setSyncResult(await marketDataApi.sync(activePortfolio.id))
+    await reload()
+  }, t('market.syncError'))
 
   const hasTickers = Boolean(status?.tickers.length)
 
   return (
     <div className="market-page page-enter">
-      <header className="page-heading market-heading">
-        <div>
-          <span className="eyebrow">{t('market.eyebrow')}</span>
-          <h1>{t('market.title')}</h1>
-          <p>{t('market.subtitle')}</p>
-        </div>
-        <button className="secondary-button market-sync" type="button" onClick={syncPrices} disabled={!hasTickers || syncing}>
-          {syncing ? <LoaderCircle className="spin" size={17} /> : <RefreshCw size={17} />}
-          {t(syncing ? 'market.syncing' : 'market.sync')}
+      <PageHeading section="market" className="market-heading">
+        <button className="secondary-button market-sync" type="button" onClick={syncPrices} disabled={!hasTickers || sync.busy}>
+          {sync.busy ? <LoaderCircle className="spin" size={17} /> : <RefreshCw size={17} />}
+          {t(sync.busy ? 'market.syncing' : 'market.sync')}
         </button>
-      </header>
+      </PageHeading>
 
-      {!status && !error && (
-        <div className="page-state"><LoaderCircle className="spin" size={25} /><span>{t('market.loading')}</span></div>
-      )}
-
-      {error && (
-        <div className="page-state page-state--error"><AlertCircle size={28} /><strong>{error}</strong></div>
-      )}
+      {!status && !error && <LoadingState label={t('market.loading')} />}
+      {error && <ErrorState message={error} />}
 
       {status && !hasTickers && (
         <div className="market-empty">
@@ -107,7 +75,7 @@ export function MarketDataPage() {
           {syncResult && <SyncResult result={syncResult} />}
 
           <section className="market-grid" aria-label={t('market.assetsLabel')}>
-            {status.tickers.map((ticker) => <TickerCard key={ticker.ticker} ticker={ticker} onSectorSaved={loadStatus} />)}
+            {status.tickers.map((ticker) => <TickerCard key={ticker.ticker} ticker={ticker} onSaved={reload} />)}
           </section>
         </>
       )}
@@ -137,8 +105,13 @@ function SyncResult({ result }: { result: MarketDataSyncResult }) {
   )
 }
 
+interface EditorProps {
+  ticker: MarketTickerStatus
+  onSaved: () => Promise<void>
+}
+
 /** Presenta el último precio y la cobertura almacenada de un activo. */
-function TickerCard({ ticker, onSectorSaved }: { ticker: MarketTickerStatus; onSectorSaved: () => Promise<void> }) {
+function TickerCard({ ticker, onSaved }: EditorProps) {
   const { t } = useTranslation()
   const hasPrice = ticker.lastPriceDate !== null && ticker.lastClose !== null
   return (
@@ -159,8 +132,8 @@ function TickerCard({ ticker, onSectorSaved }: { ticker: MarketTickerStatus; onS
         <div><dt><CalendarDays size={15} /> {t('market.priceDate')}</dt><dd>{ticker.lastPriceDate ? formatDate(ticker.lastPriceDate) : '—'}</dd></div>
         <div><dt><Database size={15} /> {t('market.storedDays')}</dt><dd>{ticker.storedDays}</dd></div>
       </dl>
-      <SectorEditor ticker={ticker} onSaved={onSectorSaved} />
-      <IconEditor ticker={ticker} onSaved={onSectorSaved} />
+      <SectorEditor ticker={ticker} onSaved={onSaved} />
+      <IconEditor ticker={ticker} onSaved={onSaved} />
       <small className="market-card__updated">
         {ticker.lastSyncedAt ? t('market.updatedAt', { date: formatDateTime(ticker.lastSyncedAt) }) : t('market.neverUpdated')}
       </small>
@@ -169,71 +142,50 @@ function TickerCard({ ticker, onSectorSaved }: { ticker: MarketTickerStatus; onS
 }
 
 /** Carga, reemplaza o retira el ícono que se reutiliza en toda la aplicación y en los informes. */
-function IconEditor({ ticker, onSaved }: { ticker: MarketTickerStatus; onSaved: () => Promise<void> }) {
+function IconEditor({ ticker, onSaved }: EditorProps) {
   const { t } = useTranslation()
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const icon = useAction()
 
-  async function upload(file?: File) {
+  function upload(file?: File) {
     if (!file) return
-    setSaving(true)
-    setError(null)
-    try {
+    void icon.run(async () => {
       await marketDataApi.updateIcon(ticker.ticker, file)
       await onSaved()
-    } catch (requestError) {
-      setError(requestError instanceof ApiRequestError ? requestError.message : t('market.iconSaveError'))
-    } finally {
-      setSaving(false)
-    }
+    }, t('market.iconSaveError'))
   }
 
-  async function remove() {
-    setSaving(true)
-    setError(null)
-    try {
-      await marketDataApi.removeIcon(ticker.ticker)
-      await onSaved()
-    } catch (requestError) {
-      setError(requestError instanceof ApiRequestError ? requestError.message : t('market.iconRemoveError'))
-    } finally {
-      setSaving(false)
-    }
-  }
+  const remove = () => icon.run(async () => {
+    await marketDataApi.removeIcon(ticker.ticker)
+    await onSaved()
+  }, t('market.iconRemoveError'))
 
   return (
     <div className="market-icon-editor">
       <span>{t('market.tickerIcon')}</span>
       <div>
-        <label className="quiet-button"><ImageUp size={14} />{t(ticker.hasIcon ? 'market.replaceIcon' : 'market.addIcon')}<input type="file" accept="image/png,image/jpeg" disabled={saving} onChange={(event) => { void upload(event.target.files?.[0]); event.target.value = '' }} /></label>
-        {ticker.hasIcon && <button className="icon-button" type="button" title={t('market.removeIcon')} aria-label={t('market.removeIcon')} disabled={saving} onClick={remove}>{saving ? <LoaderCircle className="spin" size={14} /> : <Trash2 size={14} />}</button>}
+        <label className="quiet-button"><ImageUp size={14} />{t(ticker.hasIcon ? 'market.replaceIcon' : 'market.addIcon')}<input type="file" accept="image/png,image/jpeg" disabled={icon.busy} onChange={(event) => { upload(event.target.files?.[0]); event.target.value = '' }} /></label>
+        {ticker.hasIcon && <button className="icon-button" type="button" title={t('market.removeIcon')} aria-label={t('market.removeIcon')} disabled={icon.busy} onClick={remove}>{icon.busy ? <LoaderCircle className="spin" size={14} /> : <Trash2 size={14} />}</button>}
       </div>
       <small>{t('market.iconHint')}</small>
-      {error && <small role="alert" className="field-error">{error}</small>}
+      {icon.error && <small role="alert" className="field-error">{icon.error}</small>}
     </div>
   )
 }
 
 /** Guarda una clasificación sectorial reutilizada por el dashboard. */
-function SectorEditor({ ticker, onSaved }: { ticker: MarketTickerStatus; onSaved: () => Promise<void> }) {
+function SectorEditor({ ticker, onSaved }: EditorProps) {
   const { t } = useTranslation()
   const [sector, setSector] = useState(ticker.sector)
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const save = useAction()
+  const unchanged = !sector.trim() || sector.trim() === ticker.sector
 
-  async function saveSector() {
-    if (!sector.trim() || sector.trim() === ticker.sector) return
-    setSaving(true)
-    setError(null)
-    try {
+  const saveSector = () => {
+    if (unchanged) return
+    void save.run(async () => {
       await marketDataApi.updateSector(ticker.ticker, sector.trim())
       await onSaved()
-    } catch (requestError) {
-      setError(requestError instanceof ApiRequestError ? requestError.message : t('market.sectorSaveError'))
-    } finally {
-      setSaving(false)
-    }
+    }, t('market.sectorSaveError'))
   }
 
-  return <label className="market-sector"><span>{t('market.sector')}</span><div><input value={sector} maxLength={80} onChange={(event) => setSector(event.target.value)} /><button type="button" aria-label={t('market.saveSector')} title={t('market.saveSector')} disabled={saving || !sector.trim() || sector.trim() === ticker.sector} onClick={saveSector}>{saving ? <LoaderCircle className="spin" size={14} /> : <Save size={14} />}</button></div>{error && <small role="alert">{error}</small>}</label>
+  return <label className="market-sector"><span>{t('market.sector')}</span><div><input value={sector} maxLength={80} onChange={(event) => setSector(event.target.value)} /><button type="button" aria-label={t('market.saveSector')} title={t('market.saveSector')} disabled={save.busy || unchanged} onClick={saveSector}>{save.busy ? <LoaderCircle className="spin" size={14} /> : <Save size={14} />}</button></div>{save.error && <small role="alert">{save.error}</small>}</label>
 }

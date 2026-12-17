@@ -1,12 +1,10 @@
 package com.porbe.app.system;
 
-import com.porbe.app.market.MarketDataSchedule;
 import com.porbe.app.market.MarketDataScheduleRepository;
 import com.porbe.app.report.PortfolioReport;
 import com.porbe.app.report.PortfolioReportDelivery;
 import com.porbe.app.report.PortfolioReportDeliveryRepository;
 import com.porbe.app.report.PortfolioReportRepository;
-import com.porbe.app.report.PortfolioReportSchedule;
 import com.porbe.app.report.PortfolioReportScheduleRepository;
 import com.porbe.app.scheduling.WeeklySchedule;
 import java.time.Clock;
@@ -16,6 +14,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -85,27 +84,21 @@ public class InFlightStateRecovery implements ApplicationRunner {
             recovered++;
         }
 
-        for (var schedule : marketScheduleRepository.findAll()) {
-            if (WeeklySchedule.RUNNING.equals(schedule.getLastRunStatus())) {
-                schedule.markFinished(
-                        WeeklySchedule.FAILED,
-                        "La actualización de precios se interrumpió cuando se reinició el servicio.");
-                marketScheduleRepository.save(schedule);
-                recovered++;
-            }
-        }
-
-        for (var schedule : reportScheduleRepository.findAll()) {
-            if (WeeklySchedule.RUNNING.equals(schedule.getLastRunStatus())) {
-                schedule.markFinished(
-                        WeeklySchedule.FAILED,
-                        "La generación del informe se interrumpió cuando se reinició el servicio.");
-                reportScheduleRepository.save(schedule);
-                recovered++;
-            }
-        }
-
+        recovered += failRunning(marketScheduleRepository,
+                "La actualización de precios se interrumpió cuando se reinició el servicio.");
+        recovered += failRunning(reportScheduleRepository,
+                "La generación del informe se interrumpió cuando se reinició el servicio.");
         return recovered;
+    }
+
+    /** Marca como fallidas las programaciones que quedaron en ejecución. */
+    private <T extends WeeklySchedule> int failRunning(JpaRepository<T, ?> repository, String message) {
+        var running = repository.findAll().stream()
+                .filter(schedule -> WeeklySchedule.RUNNING.equals(schedule.getLastRunStatus()))
+                .toList();
+        running.forEach(schedule -> schedule.markFinished(WeeklySchedule.FAILED, message));
+        repository.saveAll(running);
+        return running.size();
     }
 
     private OffsetDateTime now() {

@@ -2,6 +2,7 @@ package com.porbe.app.report;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.porbe.app.pocket.PortfolioPocketPerformance;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -17,10 +18,9 @@ class PortfolioReportHtmlRendererTest {
 
     @Test
     void rendersSelfContainedSpanishHtml() {
-        var point = new PortfolioReportChartPoint(
+        var point = new PortfolioReportData.ChartPoint(
                 LocalDate.of(2026, 1, 16), new BigDecimal("2200"), new BigDecimal("2000"));
         var data = new PortfolioReportData(
-                1L,
                 "Portafolio de prueba",
                 LocalDate.of(2026, 1, 5),
                 LocalDate.of(2026, 1, 16),
@@ -29,26 +29,23 @@ class PortfolioReportHtmlRendererTest {
                 "COP",
                 new BigDecimal("200"),
                 new BigDecimal("0.10"),
-                highlight("ECOPETROL.CL", "Ecopetrol", "0.10", "180"),
-                highlight("PFBCOLOM.CL", "Bancolombia preferencial", "-0.02", "-20"),
+                highlight("ECOPETROL.CL", "Ecopetrol", "180"),
+                highlight("PFBCOLOM.CL", "Bancolombia preferencial", "-20"),
                 new BigDecimal("20"),
                 new BigDecimal("220"),
-                new BigDecimal("0.11"),
                 new BigDecimal("0.09"),
                 new BigDecimal("2000"),
                 new BigDecimal("1000"),
                 new BigDecimal("2200"),
                 1,
-                List.of(new PortfolioReportMovement(
+                List.of(new PortfolioReportData.Movement(
                         LocalDate.of(2026, 1, 5), "compra", "ECOPETROL.CL", "Ecopetrol",
                         BigDecimal.TEN, new BigDecimal("1000"), null)),
                 List.of(point),
-                List.of(new PortfolioReportAssetValue("ECOPETROL.CL", "Ecopetrol", new BigDecimal("200"))),
-                List.of(new PortfolioReportAssetValue("ECOPETROL.CL", "Ecopetrol", new BigDecimal("20"))),
-                List.of(new PortfolioReportAllocation(
+                List.of(new PortfolioReportData.AssetValue("ECOPETROL.CL", "Ecopetrol", new BigDecimal("200"))),
+                List.of(new PortfolioReportData.AssetValue("ECOPETROL.CL", "Ecopetrol", new BigDecimal("20"))),
+                List.of(new PortfolioReportData.Allocation(
                         "ECOPETROL.CL", "Ecopetrol", new BigDecimal("0.75"), null)),
-                List.of(new PortfolioReportAllocation(
-                        "Energía", "Energía", new BigDecimal("0.75"), null)),
                 true,
                 0,
                 0, null, List.of());
@@ -81,16 +78,16 @@ class PortfolioReportHtmlRendererTest {
 
     @Test
     void rendersAnOptionalPlainLanguageNote() {
-        var point = new PortfolioReportChartPoint(
+        var point = new PortfolioReportData.ChartPoint(
                 LocalDate.of(2026, 1, 16), new BigDecimal("2200"), new BigDecimal("2000"));
         var data = new PortfolioReportData(
-                1L, "Portafolio de prueba", LocalDate.of(2026, 1, 5), LocalDate.of(2026, 1, 16),
+                "Portafolio de prueba", LocalDate.of(2026, 1, 5), LocalDate.of(2026, 1, 16),
                 LocalDate.of(2026, 1, 2), LocalDate.of(2026, 1, 16), "COP",
                 new BigDecimal("200"), new BigDecimal("0.10"),
-                highlight("ECOPETROL.CL", "Ecopetrol", "0.10", "180"), null,
-                new BigDecimal("20"), new BigDecimal("220"), new BigDecimal("0.11"),
+                highlight("ECOPETROL.CL", "Ecopetrol", "180"), null,
+                new BigDecimal("20"), new BigDecimal("220"),
                 new BigDecimal("0.09"), new BigDecimal("2000"), new BigDecimal("1000"), new BigDecimal("2200"),
-                0, List.of(), List.of(point), List.of(), List.of(), List.of(), List.of(), true, 0, 0, null, List.of());
+                0, List.of(), List.of(point), List.of(), List.of(), List.of(), true, 0, 0, null, List.of());
 
         var html = renderer.render(data, new PortfolioReportTemplateModel.Note(
                 "Lo más importante de este periodo",
@@ -111,8 +108,79 @@ class PortfolioReportHtmlRendererTest {
                 .doesNotContain("th:text", "th:if", "${report");
     }
 
-    private PortfolioReportAssetHighlight highlight(String ticker, String name, String rate, String amount) {
-        return new PortfolioReportAssetHighlight(
-                ticker, name, new BigDecimal(rate), new BigDecimal(amount), null);
+    /**
+     * Los bolsillos se agrupan por moneda con su cadena de renovaciones, y la dona reparte el 100 %
+     * entre acciones y bolsillos: las acciones se escalan por 1 - participación de los bolsillos.
+     */
+    @Test
+    void rendersPocketGroupsAsAssetsOfTheDonut() {
+        var usd = new PortfolioPocketPerformance.Group("USD", "Dólares", new BigDecimal("4000000"),
+                new BigDecimal("4400000"), BigDecimal.ONE, new BigDecimal("400000"), new BigDecimal("150000"),
+                new BigDecimal("0.0412"), new BigDecimal("0.10"), new BigDecimal("0.0587"), List.of(
+                        pocketRow(LocalDate.of(2025, 9, 3), LocalDate.of(2025, 12, 7), "0.08"),
+                        pocketRow(LocalDate.of(2025, 12, 7), LocalDate.of(2026, 6, 7), "0.0725")));
+        var cop = new PortfolioPocketPerformance.Group("COP", "Ahorros en pesos", new BigDecimal("1000000"),
+                new BigDecimal("990000"), BigDecimal.ONE, new BigDecimal("-10000"), new BigDecimal("-10000"),
+                new BigDecimal("-0.01"), new BigDecimal("-0.01"), null,
+                List.of(pocketRow(LocalDate.of(2026, 1, 10), LocalDate.of(2026, 7, 10), "-0.01")));
+        var data = new PortfolioReportData(
+                "Portafolio de prueba", LocalDate.of(2026, 1, 5), LocalDate.of(2026, 1, 16),
+                LocalDate.of(2026, 1, 2), LocalDate.of(2026, 1, 16), "COP",
+                new BigDecimal("200"), new BigDecimal("0.10"), null, null,
+                new BigDecimal("20"), new BigDecimal("220"), new BigDecimal("0.09"),
+                new BigDecimal("2000"), new BigDecimal("1000"), new BigDecimal("2200"),
+                0, List.of(), List.of(), List.of(), List.of(),
+                List.of(allocation("A.CL", "Alfa", "0.6"), allocation("B.CL", "Beta", "0.4")),
+                true, 0, 0,
+                new PortfolioReportData.PocketYield(new BigDecimal("390000"), new BigDecimal("0.0812"), List.of(usd, cop)),
+                List.of(allocation("POCKET-USD", "Dólares", "0.15"), allocation("POCKET-COP", "Ahorros en pesos", "0.05")));
+
+        var html = renderer.render(data);
+
+        assertThat(html)
+                .contains("¿Dónde está tu dinero?")
+                .contains("Bolsillos y CDT")
+                .contains("+$ 390.000 (8,12%)")
+                .contains("Incluye el efecto de cambio del dólar")
+                .containsSubsequence(">48%<", ">32%<", ">15%<", ">5%<")
+                .containsSubsequence("Alfa", "Beta", "Dólares", "Ahorros en pesos");
+    }
+
+    /** Un ahorro solo en la moneda base no debe anunciar efecto cambiario, aunque el grupo traiga cero. */
+    @Test
+    void omitsCurrencyEffectPhraseForBaseCurrencyPockets() {
+        var cop = new PortfolioPocketPerformance.Group("COP", "Ahorros en pesos", new BigDecimal("1000000"),
+                new BigDecimal("1010000"), new BigDecimal("10000"), new BigDecimal("10000"),
+                new BigDecimal("10000"), new BigDecimal("0.01"), new BigDecimal("0.01"), BigDecimal.ZERO,
+                List.of(pocketRow(LocalDate.of(2026, 1, 10), LocalDate.of(2026, 7, 10), "0.01")));
+        var data = new PortfolioReportData(
+                "Portafolio de prueba", LocalDate.of(2026, 1, 5), LocalDate.of(2026, 1, 16),
+                LocalDate.of(2026, 1, 2), LocalDate.of(2026, 1, 16), "COP",
+                new BigDecimal("200"), new BigDecimal("0.10"), null, null,
+                new BigDecimal("20"), new BigDecimal("220"), new BigDecimal("0.09"),
+                new BigDecimal("2000"), new BigDecimal("1000"), new BigDecimal("2200"),
+                0, List.of(), List.of(), List.of(), List.of(),
+                List.of(allocation("A.CL", "Alfa", "0.6"), allocation("B.CL", "Beta", "0.4")),
+                true, 0, 0,
+                new PortfolioReportData.PocketYield(new BigDecimal("10000"), new BigDecimal("0.01"), List.of(cop)),
+                List.of(allocation("POCKET-COP", "Ahorros en pesos", "0.05")));
+
+        assertThat(renderer.render(data))
+                .contains("+$ 10.000 (1,00%)")
+                .doesNotContain("Incluye el efecto de cambio del dólar");
+    }
+
+    private PortfolioPocketPerformance.Row pocketRow(LocalDate start, LocalDate end, String localReturn) {
+        return new PortfolioPocketPerformance.Row("Bolsillo", "USD", start, end, BigDecimal.ONE, BigDecimal.ONE,
+                BigDecimal.ONE, BigDecimal.ONE, BigDecimal.ONE, new BigDecimal(localReturn), BigDecimal.ONE,
+                BigDecimal.ONE, BigDecimal.ONE, true);
+    }
+
+    private PortfolioReportData.Allocation allocation(String key, String name, String rate) {
+        return new PortfolioReportData.Allocation(key, name, new BigDecimal(rate), null);
+    }
+
+    private PortfolioReportData.AssetHighlight highlight(String ticker, String name, String amount) {
+        return new PortfolioReportData.AssetHighlight(ticker, name, new BigDecimal(amount), null);
     }
 }

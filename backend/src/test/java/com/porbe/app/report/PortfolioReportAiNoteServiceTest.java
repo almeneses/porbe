@@ -156,17 +156,17 @@ class PortfolioReportAiNoteServiceTest {
                 {"models":[{"slug":"old-model","display_name":"Old model","default_reasoning_level":"low","supported_reasoning_levels":[{"effort":"low"}],"visibility":"list"}]}
                 """;
         Files.writeString(catalog, original);
-        assertThat(service.info(settings).models()).extracting(PortfolioReportAiModelOption::model)
+        assertThat(service.info(settings).models()).extracting(PortfolioReportAiSettingsResponse.ModelOption::model)
                 .containsExactly("saved-model", "old-model");
 
         Files.writeString(catalog, original.replace("old-model", "new-model"));
-        assertThat(service.info(settings).models()).extracting(PortfolioReportAiModelOption::model)
+        assertThat(service.info(settings).models()).extracting(PortfolioReportAiSettingsResponse.ModelOption::model)
                 .containsExactly("saved-model", "old-model");
         var refreshed = service.info(settings, true);
         assertThat(refreshed.catalogAvailable()).isTrue();
         assertThat(refreshed.model()).isEqualTo(settings.model());
         assertThat(refreshed.effort()).isEqualTo(settings.effort());
-        assertThat(refreshed.models()).extracting(PortfolioReportAiModelOption::model)
+        assertThat(refreshed.models()).extracting(PortfolioReportAiSettingsResponse.ModelOption::model)
                 .containsExactly("saved-model", "new-model");
 
         Files.writeString(catalog, "{\"models\":[]}");
@@ -179,16 +179,15 @@ class PortfolioReportAiNoteServiceTest {
 
     private PortfolioReportData data(BigDecimal totalReturn) {
         return new PortfolioReportData(
-                1L, "Portafolio de prueba", LocalDate.of(2026, 1, 5), LocalDate.of(2026, 1, 16),
+                "Portafolio de prueba", LocalDate.of(2026, 1, 5), LocalDate.of(2026, 1, 16),
                 LocalDate.of(2026, 1, 2), LocalDate.of(2026, 1, 16), "COP",
                 new BigDecimal("200"), new BigDecimal("0.10"),
-                new PortfolioReportAssetHighlight(
-                        "ECOPETROL.CL", "Ecopetrol", new BigDecimal("0.10"), new BigDecimal("180"), null),
-                null, new BigDecimal("20"), new BigDecimal("220"), new BigDecimal("0.11"),
+                new PortfolioReportData.AssetHighlight("ECOPETROL.CL", "Ecopetrol", new BigDecimal("180"), null),
+                null, new BigDecimal("20"), new BigDecimal("220"),
                 totalReturn, new BigDecimal("2000"), new BigDecimal("1000"), new BigDecimal("2200"),
                 0, List.of(), List.of(), List.of(), List.of(),
-                List.of(new PortfolioReportAllocation(
+                List.of(new PortfolioReportData.Allocation(
                         "ECOPETROL.CL", "Ecopetrol", new BigDecimal("0.75"), null)),
-                List.of(), true, 0, 0, null, List.of());
+                true, 0, 0, null, List.of());
     }
 }
