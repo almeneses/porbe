@@ -170,6 +170,28 @@ class PortfolioReportHtmlRendererTest {
                 .doesNotContain("Incluye el efecto de cambio del dólar");
     }
 
+    @Test
+    void compositionBarShowsAtMostSixSegments() {
+        var data = new PortfolioReportData(
+                "Portafolio de prueba", LocalDate.of(2026, 1, 5), LocalDate.of(2026, 1, 16),
+                LocalDate.of(2026, 1, 2), LocalDate.of(2026, 1, 16), "COP",
+                new BigDecimal("200"), new BigDecimal("0.10"), null, null,
+                new BigDecimal("20"), new BigDecimal("220"), new BigDecimal("0.09"),
+                new BigDecimal("2000"), new BigDecimal("1000"), new BigDecimal("2200"),
+                0, List.of(), List.of(), List.of(), List.of(),
+                List.of(allocation("A.CL", "Alfa", "0.30"), allocation("B.CL", "Beta", "0.20"),
+                        allocation("C.CL", "Gamma", "0.15"), allocation("D.CL", "Delta", "0.10"),
+                        allocation("E.CL", "Epsilon", "0.08"), allocation("Z.CL", "Zeta", "0.07"),
+                        allocation("CASH", "Efectivo", "0.05")),
+                true, 0, 0, null,
+                List.of(allocation("POCKET-USD", "Dólares", "0.05")));
+
+        var html = renderer.render(data);
+
+        assertThat(html.split("class=\"unified-seg\"").length - 1).isEqualTo(6);
+        assertThat(html).contains("background-color:#95a5a6").contains(">Otros<");
+    }
+
     private PortfolioPocketPerformance.Row pocketRow(LocalDate start, LocalDate end, String localReturn) {
         return new PortfolioPocketPerformance.Row("Bolsillo", "USD", start, end, BigDecimal.ONE, BigDecimal.ONE,
                 BigDecimal.ONE, BigDecimal.ONE, BigDecimal.ONE, new BigDecimal(localReturn), BigDecimal.ONE,

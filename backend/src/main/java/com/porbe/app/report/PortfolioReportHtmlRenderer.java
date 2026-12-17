@@ -58,17 +58,12 @@ public class PortfolioReportHtmlRenderer {
         return topFiveWithOther(sorted);
     }
 
-    /**
-     * La barra muestra las cinco acciones principales; los bolsillos y el efectivo conservan
-     * siempre su segmento propio, y el resto se reúne al final en «Otros».
-     */
+    /** La barra muestra como máximo seis segmentos: los cinco de mayor valor y «Otros» con el resto. */
     private List<Allocation> topFiveWithOther(List<Allocation> sorted) {
-        var exempt = sorted.stream().filter(PortfolioReportHtmlRenderer::isExempt).toList();
         var candidates = sorted.stream()
-                .filter(allocation -> !isExempt(allocation) && !"OTROS".equals(allocation.key()))
+                .filter(allocation -> !"OTROS".equals(allocation.key()))
                 .toList();
         var result = new ArrayList<>(candidates.stream().limit(5).toList());
-        result.addAll(exempt);
         var remainder = Stream.concat(
                         candidates.stream().skip(5),
                         sorted.stream().filter(allocation -> "OTROS".equals(allocation.key())))
@@ -78,10 +73,6 @@ public class PortfolioReportHtmlRenderer {
             result.add(new Allocation("OTROS", "Otros", remainder.setScale(8, RoundingMode.HALF_UP), null));
         }
         return List.copyOf(result);
-    }
-
-    private static boolean isExempt(Allocation allocation) {
-        return allocation.key().startsWith("POCKET-") || "CASH".equals(allocation.key());
     }
 
     /** Lee el CSS en cada render para que los ajustes locales se reflejen sin recompilar. */
