@@ -103,7 +103,7 @@ public class PortfolioReportTemplateModel {
                     allocation.name(),
                     decimal("0.#", percentage) + "%",
                     String.format(Locale.ROOT, "%.4f%%", rate * 100),
-                    CHART_COLORS[index % CHART_COLORS.length],
+                    "OTROS".equals(allocation.key()) ? "#95a5a6" : CHART_COLORS[index % CHART_COLORS.length],
                     String.format(Locale.ROOT, "%.4f %.4f", rate * 100, (1 - rate) * 100),
                     String.format(Locale.ROOT, "%.4f", -offset * 100),
                     120 + 82 * Math.cos(angle),
