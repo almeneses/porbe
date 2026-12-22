@@ -89,6 +89,17 @@ test('borra la sesión y caché locales, descarta eventos antiguos y permite vin
   assert.equal(sent.messageId, 'new-message')
 })
 
+test('da el informe por enviado aunque WhatsApp Web no devuelva el mensaje creado', async (t) => {
+  // Desde dic-2026 la versión servida de WhatsApp Web entrega el mensaje, pero
+  // whatsapp-web.js no lo encuentra luego en Msg.get y sendMessage resuelve undefined.
+  const { gateway, clients } = await setup(t)
+  clients[0].getNumberId = async () => ({ _serialized: '191933616017432@lid' })
+  clients[0].sendMessage = async () => undefined
+  const sent = await gateway.sendReport({ to: '573001234567', mediaBase64: 'abc', filename: 'test.png', caption: 'Test' })
+  assert.equal(sent.status, 'SENT')
+  assert.equal(sent.messageId, null)
+})
+
 test('no borra credenciales si no puede cerrar el navegador y permite reintentar', async (t) => {
   const { gateway, clients, root } = await setup(t)
   clients[0].destroy = async () => { throw new Error('close failed') }

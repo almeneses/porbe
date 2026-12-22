@@ -38,6 +38,10 @@ function createApp({ gateway, internalToken }) {
 
   app.use((error, _request, response, _next) => {
     const status = Number.isInteger(error.status) ? error.status : 500
+    if (status >= 500) {
+      // El cliente recibe un mensaje genérico; la causa real queda en `docker logs`.
+      console.error(error)
+    }
     response.status(status).json({
       code: error.code || 'WHATSAPP_SERVICE_ERROR',
       message: status >= 500 ? 'No fue posible completar la operación con WhatsApp.' : error.message,
