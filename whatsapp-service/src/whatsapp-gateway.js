@@ -139,9 +139,11 @@ class WhatsAppGateway {
         caption: request.caption,
         waitUntilMsgSent: true,
       })
+      // Con algunas versiones de WhatsApp Web el mensaje sale, pero whatsapp-web.js no
+      // lo encuentra después y devuelve undefined: el envío fue bueno, solo falta el id.
       return {
         status: 'SENT',
-        messageId: message.id?._serialized ?? null,
+        messageId: message?.id?._serialized ?? null,
         sentAt: new Date().toISOString(),
       }
     } finally {
