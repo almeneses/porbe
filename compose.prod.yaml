@@ -63,6 +63,7 @@ services:
       - porbe-internal
 
   backend:
+    init: true
     build:
       context: ./backend
     environment:
